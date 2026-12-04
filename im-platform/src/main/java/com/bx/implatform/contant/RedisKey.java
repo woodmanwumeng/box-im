@@ -119,6 +119,11 @@ public final class RedisKey {
 
 
     /**
+     * 分布式锁-平台管理员授予与撤销
+     */
+    public static final String IM_LOCK_PLATFORM_ADMIN = "im:lock:platform-admin";
+
+    /**
      * 分布式锁-清理过期文件
      */
     public static final String IM_LOCK_FILE_TASK =  "im:lock:task:file";
