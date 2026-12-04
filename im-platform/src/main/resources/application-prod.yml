@@ -1,27 +1,33 @@
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/im_platform?useSSL=false&useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true
-    username: root
-    password: naQRLdDPbGv2j7PX_
+    url: ${BOXIM_MYSQL_URL}
+    username: ${BOXIM_MYSQL_USER}
+    password: ${BOXIM_MYSQL_PASSWORD}
   data:
     redis:
-      host: localhost
-      port: 6379
-      password: PmEpfRjpBnTN6CgW
+      host: ${BOXIM_REDIS_HOST}
+      port: ${BOXIM_REDIS_PORT}
+      password: ${BOXIM_REDIS_PASSWORD}
+
+jwt:
+  accessToken:
+    secret: ${BOXIM_JWT_ACCESS_SECRET}
+  refreshToken:
+    secret: ${BOXIM_JWT_REFRESH_SECRET}
 
 storage:
   platform: minio # 存储厂商：minio | aliyun | tencent | huawei | qiniu
-  domain: https://www.boxim.online/file # 对外访问根地址（拼文件 URL）
-  bucket-name: box-im
+  domain: ${BOXIM_MINIO_DOMAIN} # 对外访问根地址（拼文件 URL）
+  bucket-name: ${BOXIM_MINIO_BUCKET}
   image-path: image
   file-path: file
   video-path: video
   expire-in: 180 # 非永久文件过期天数
-  access-key: admin
-  secret-key: 3fBSt6AkgFuD77D6
+  access-key: ${BOXIM_MINIO_ACCESS_KEY}
+  secret-key: ${BOXIM_MINIO_SECRET_KEY}
   # MinIO（platform: minio）
-  endpoint: http://127.0.0.1:9001 # SDK 内网地址；外网用 domain
+  endpoint: ${BOXIM_MINIO_ENDPOINT} # SDK 内网地址；外网用 domain
   # 阿里云 OSS（platform: aliyun）
   # endpoint: oss-cn-shanghai.aliyuncs.com
   # domain: https://box-im.oss-cn-shanghai.aliyuncs.com  # 或 CDN 域名
@@ -40,10 +46,9 @@ storage:
 webrtc:
   max-channel: 9 # 多人通话最大通道数量，最大不能超过16,建议值:4,9,16
   iceServers:   #coturn配置
-    - urls: stun:www.boxim.online:3478
-      username: admin
-      credential: UrHHKNvE7nFvBTMV
-    - urls: turn:www.boxim.online:3478
-      username: admin
-      credential: UrHHKNvE7nFvBTMV
-
+    - urls: stun:${BOXIM_TURN_HOST}:3478
+      username: ${BOXIM_TURN_USERNAME}
+      credential: ${BOXIM_TURN_PASSWORD}
+    - urls: turn:${BOXIM_TURN_HOST}:3478
+      username: ${BOXIM_TURN_USERNAME}
+      credential: ${BOXIM_TURN_PASSWORD}
