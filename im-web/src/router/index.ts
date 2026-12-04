@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import * as auth from '@/utils/auth';
+import { useUserStore } from '@/stores/user';
 
 const whiteList = ['/login', '/register'];
 
@@ -52,17 +53,43 @@ const router = createRouter({
           name: 'Setting',
           component: () => import('@/views/SettingView.vue'),
           meta: { title: '设置' }
+        },
+        {
+          path: 'admin',
+          name: 'Admin',
+          component: () => import('@/views/AdminView.vue'),
+          meta: { title: '管理', requiresPlatformAdmin: true },
+          redirect: '/home/admin/platform-admins',
+          children: [
+            {
+              path: 'platform-admins',
+              name: 'AdminPlatformAdmins',
+              component: () => import('@/views/admin/PlatformAdminView.vue'),
+              meta: { title: '平台管理员', requiresPlatformAdmin: true }
+            }
+          ]
         }
       ]
     }
   ]
 });
 
-router.beforeEach((to) => {
-  if (whiteList.includes(to.path) || auth.isLoggedIn()) {
+router.beforeEach(async (to) => {
+  if (!whiteList.includes(to.path) && !auth.isLoggedIn()) {
+    return '/login';
+  }
+  if (!to.meta.requiresPlatformAdmin) {
     return true;
   }
-  return '/login';
+  const userStore = useUserStore();
+  if (userStore.userInfo.id === 0) {
+    try {
+      await userStore.loadUser();
+    } catch {
+      return auth.isLoggedIn() ? '/home/chat' : '/login';
+    }
+  }
+  return userStore.isPlatformAdmin ? true : '/home/chat';
 });
 
 export default router;

@@ -27,6 +27,12 @@
                   <span class="label">群聊</span>
                 </div>
               </router-link>
+              <router-link v-if="isPlatformAdmin" class="link" to="/home/admin">
+                <div class="menu-item">
+                  <el-icon class="icon"><Management /></el-icon>
+                  <span class="label">管理</span>
+                </div>
+              </router-link>
               <router-link v-slot="{ isActive }" class="link" to="/home/setting">
                 <div class="menu-item">
                   <span class="icon iconfont" :class="isActive ? 'icon-tab-setting-fill' : 'icon-tab-setting'" />
@@ -64,10 +70,10 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { FullScreen } from '@element-plus/icons-vue';
+import { FullScreen, Management } from '@element-plus/icons-vue';
 import HeadImage from '@/components/common/HeadImage.vue';
 import UserInfo from '@/components/common/UserInfo.vue';
 import FullImage from '@/components/common/FullImage.vue';
@@ -97,6 +103,7 @@ import { previewContent, previewTip } from '@/utils/messageUtil';
 import { setTitleTip } from '@/utils/title';
 import tipAudioUrl from '@/assets/audio/tip.mp3';
 
+const route = useRoute();
 const router = useRouter();
 const chatStore = useChatStore();
 const friendStore = useFriendStore();
@@ -104,7 +111,7 @@ const groupStore = useGroupStore();
 const userStore = useUserStore();
 const configStore = useConfigStore();
 const { fullScreen } = storeToRefs(configStore);
-const { userInfo } = storeToRefs(userStore);
+const { userInfo, isPlatformAdmin } = storeToRefs(userStore);
 const mine = computed(() => userInfo.value);
 const reconnecting = ref(false);
 const isExit = ref(false);
@@ -716,7 +723,7 @@ const initRealtime = () => {
       }
     } else if (cmd === 5) {
       // 处理系统消息
-      handleSystemMessage(message);
+      void handleSystemMessage(message);
     }
   });
   wsApi.onClose((e) => {
@@ -786,8 +793,20 @@ const handleForceLogout = (data: ForceLogoutData) => {
   });
 };
 
-const handleSystemMessage = (_msg: ChatMessage) => {
+const handleSystemMessage = async (msg: ChatMessage) => {
   // 系统消息（封禁改走 cmd=2 FORCE_LOGOUT）
+  if (msg.type !== MESSAGE_TYPE.PROFILE_CHANGED) {
+    return;
+  }
+  try {
+    await userStore.loadUser();
+  } catch {
+    return;
+  }
+  if (route.meta.requiresPlatformAdmin && !userStore.isPlatformAdmin) {
+    await router.replace('/home/chat');
+    ElMessage.warning('你的平台管理员权限已被撤销');
+  }
 };
 
 const onSwitchFullScreen = () => {

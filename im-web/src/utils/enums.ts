@@ -29,7 +29,8 @@ export const MESSAGE_TYPE = {
   RTC_CANCEL: 104,
   RTC_FAILED: 105,
   RTC_HANDUP: 106,
-  RTC_CANDIDATE: 107
+  RTC_CANDIDATE: 107,
+  PROFILE_CHANGED: 300
 } as const;
 
 /** RTC 状态 */

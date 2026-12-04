@@ -1,11 +1,14 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { getSelf } from '@/api/user';
 import type { UserVO } from '@/api/user/types';
+
+const PLATFORM_ADMIN_USER_TYPE = 3;
 
 export const useUserStore = defineStore('user', () => {
   const userInfo = ref<UserVO>({ id: 0, nickName: '' });
   const isInRtc = ref(false); // 是否正在通话中
+  const isPlatformAdmin = computed(() => userInfo.value.type === PLATFORM_ADMIN_USER_TYPE);
 
   const setUserInfo = (info: UserVO) => {
     userInfo.value = info;
@@ -31,6 +34,7 @@ export const useUserStore = defineStore('user', () => {
   return {
     userInfo,
     isInRtc,
+    isPlatformAdmin,
     setUserInfo,
     setInRtc,
     clear,
