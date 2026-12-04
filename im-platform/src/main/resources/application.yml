@@ -42,6 +42,10 @@ auth-interceptor:
     - /swagger-ui.html
     - /swagger-ui/**
     - /doc.html
+    - /internal/**
 
-
-
+# 内部服务调用签名（HMAC-SHA256），密钥必须由环境变量提供
+internal-api:
+  secret: ${INTERNAL_API_SECRET}
+  allowed-service-ids:
+    - bot-platform

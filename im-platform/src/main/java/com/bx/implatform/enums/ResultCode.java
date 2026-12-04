@@ -25,6 +25,10 @@ public enum ResultCode {
      */
     INVALID_TOKEN(401, "token无效或已过期"),
     /**
+     * 无权限
+     */
+    NO_PERMISSION(403, "无权限"),
+    /**
      * 系统繁忙，请稍后再试
      */
     PROGRAM_ERROR(500, "系统繁忙，请稍后再试"),
@@ -39,7 +43,11 @@ public enum ResultCode {
     /**
      * 请不要输入非法内容
      */
-    XSS_PARAM_ERROR(10004, "请不要输入非法内容");
+    XSS_PARAM_ERROR(10004, "请不要输入非法内容"),
+    /**
+     * 用户不存在
+     */
+    USER_NOT_EXIST(10005, "用户不存在");
 
 
     private final int code;
