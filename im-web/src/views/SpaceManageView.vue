@@ -130,7 +130,7 @@ watch(
 
 <style lang="scss" scoped>
 .space-manage {
-  flex: 1;
+  height: 100%;
   display: flex;
   flex-direction: column;
   min-width: 0;
