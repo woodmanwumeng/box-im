@@ -9,6 +9,7 @@ import com.bx.imcommon.mq.RedisMQListener;
 import com.bx.implatform.config.props.JwtProperties;
 import com.bx.implatform.contant.RedisKey;
 import com.bx.implatform.dto.UserBanDTO;
+import com.bx.implatform.event.UserEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -30,6 +31,7 @@ public class UserBannedConsumerTask extends RedisMQConsumer<UserBanDTO> {
     private final IMClient imClient;
     private final RedisTemplate<String, Object> redisTemplate;
     private final JwtProperties jwtProperties;
+    private final UserEventPublisher userEventPublisher;
 
     @Override
     public void onMessage(UserBanDTO dto) {
@@ -39,5 +41,7 @@ public class UserBannedConsumerTask extends RedisMQConsumer<UserBanDTO> {
         redisTemplate.opsForValue().set(key, IMForceLogoutType.BANNED.code(),
             jwtProperties.getAccessTokenExpireIn(), TimeUnit.SECONDS);
         imClient.forceLogout(dto.getId(), IMForceLogoutType.BANNED.code(), dto.getReason());
+        // 通知 bot-platform 吊销 WeKnora 会话并禁用对应用户
+        userEventPublisher.publishBanned(dto.getId());
     }
 }

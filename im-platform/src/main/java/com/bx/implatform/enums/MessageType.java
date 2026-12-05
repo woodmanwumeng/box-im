@@ -65,6 +65,8 @@ public enum MessageType {
     RTC_GROUP_CANDIDATE(210,"同步candidate"),
     RTC_GROUP_DEVICE(211,"设备操作"),
     PROFILE_CHANGED(300, "用户资料变更"),
+    BOT_LIST_CHANGED(301, "Bot 列表变更"),
+    AUDIT_EXPORT_READY(302, "审计导出结束"),
     ;
 
     private final Integer code;

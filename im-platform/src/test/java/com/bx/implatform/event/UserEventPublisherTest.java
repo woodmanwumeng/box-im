@@ -33,4 +33,21 @@ class UserEventPublisherTest {
         assertEquals(1L, event.getOperatorId());
         assertNotNull(event.getTs());
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void publishesBannedToSynlinkQueue() {
+        RedisMQTemplate template = Mockito.mock(RedisMQTemplate.class);
+        ListOperations<String, Object> listOperations = Mockito.mock(ListOperations.class);
+        when(template.opsForList()).thenReturn(listOperations);
+
+        new UserEventPublisher(template).publishBanned(7L);
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(listOperations).rightPush(Mockito.eq(SynlinkRedisKey.USER_EVENT_QUEUE), captor.capture());
+        SynlinkUserEvent event = (SynlinkUserEvent) captor.getValue();
+        assertEquals(SynlinkUserEvent.TYPE_BANNED, event.getType());
+        assertEquals(7L, event.getUserId());
+        assertNotNull(event.getTs());
+    }
 }

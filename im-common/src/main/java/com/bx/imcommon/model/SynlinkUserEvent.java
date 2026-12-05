@@ -10,6 +10,9 @@ public class SynlinkUserEvent {
 
     public static final String TYPE_ROLE_CHANGED = "role_changed";
 
+    /** 账号被封禁：bot-platform 吊销 WeKnora 会话并禁用对应用户 */
+    public static final String TYPE_BANNED = "banned";
+
     /**
      * 事件类型
      */
