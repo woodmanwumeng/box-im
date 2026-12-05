@@ -9,6 +9,8 @@ declare module '*.vue' {
 interface ImportMetaEnv {
   readonly VITE_APP_NAME: string;
   readonly VITE_APP_BASE_API: string;
+  readonly VITE_APP_BOT_API: string;
+  readonly VITE_APP_WEKNORA_BASE: string;
   readonly VITE_APP_WS_URL: string;
 }
 

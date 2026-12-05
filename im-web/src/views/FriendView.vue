@@ -16,6 +16,15 @@
           <span>加载中...</span>
         </div>
         <template v-else>
+          <template v-if="filteredBots.length">
+            <div class="letter">Bot</div>
+            <BotItem
+              v-for="bot in filteredBots"
+              :key="'bot-' + bot.tenantId"
+              :bot="bot"
+              :active="bot.tenantId === activeBot?.tenantId"
+              @click="onActiveBot(bot)" />
+          </template>
           <div v-for="(friends, i) in friendValues" :key="friendKeys[i]">
             <div class="letter">{{ friendKeys[i] }}</div>
             <div v-for="friend in friends" :id="String(friend.id)" :key="friend.id">
@@ -30,7 +39,8 @@
         </template>
       </el-scrollbar>
     </ResizableAside>
-    <el-container v-show="userInfo.id" class="container">
+    <BotInfo v-if="activeBot" :bot="activeBot" />
+    <el-container v-show="userInfo.id && !activeBot" class="container">
       <div class="header">
         <div class="nick-name">{{ userInfo.nickName }}</div>
       </div>
@@ -100,6 +110,8 @@ import { Delete, Loading, MoreFilled, Plus, Position, Search } from '@element-pl
 import { pinyin } from 'pinyin-pro';
 import AddFriend from '@/components/friend/AddFriend.vue';
 import FriendItem from '@/components/friend/FriendItem.vue';
+import BotInfo from '@/components/bot/BotInfo.vue';
+import BotItem from '@/components/bot/BotItem.vue';
 import CleanMessageConfirm from '@/components/common/CleanMessageConfirm.vue';
 import HeadImage from '@/components/common/HeadImage.vue';
 import ResizableAside from '@/components/common/ResizableAside.vue';
@@ -109,7 +121,9 @@ import { addFriend, deleteFriend } from '@/api/friend';
 import { deletePrivateChat } from '@/api/privateMessage';
 import { findUser } from '@/api/user';
 import type { UserVO } from '@/api/user/types';
+import type { BotVO } from '@/api/bot/types';
 import { getDB } from '@/db';
+import { useBotStore } from '@/stores/bot';
 import { useChatStore } from '@/stores/chat';
 import { useFriendStore } from '@/stores/friend';
 import type { FriendVO } from '@/api/friend/types';
@@ -119,6 +133,7 @@ import eventBus from '@/utils/eventBus';
 const route = useRoute();
 const router = useRouter();
 const friendStore = useFriendStore();
+const botStore = useBotStore();
 const chatStore = useChatStore();
 
 const searchText = ref('');
@@ -126,6 +141,7 @@ const showAddFriend = ref(false);
 const isReady = ref(false);
 const activeFriend = ref<FriendVO>({ id: 0, nickName: '' });
 const userInfo = ref<UserVO>({ id: 0, nickName: '' });
+const activeBotId = ref<number>();
 const rightMenuRef = ref<InstanceType<typeof RightMenu>>();
 const cleanMessageConfirmRef = ref<InstanceType<typeof CleanMessageConfirm>>();
 
@@ -136,6 +152,8 @@ const menuItems = computed<RightMenuItem[]>(() => [
 
 const friends = computed(() => friendStore.friends.filter((f) => !f.deleted));
 const isFriend = computed(() => friendStore.isFriend(userInfo.value.id));
+const activeBot = computed(() => (activeBotId.value === undefined ? undefined : botStore.findBot(activeBotId.value)));
+const filteredBots = computed(() => botStore.bots.filter((bot) => !searchText.value || bot.displayName.includes(searchText.value)));
 
 const firstLetter = (strText: string) => {
   const pinyinOptions = {
@@ -214,8 +232,15 @@ const loadUserInfo = async (id?: number) => {
 };
 
 const onActiveItem = (friend: FriendVO) => {
+  activeBotId.value = undefined;
   activeFriend.value = friend;
   loadUserInfo(friend.id);
+};
+
+const onActiveBot = (bot: BotVO) => {
+  activeBotId.value = bot.tenantId;
+  activeFriend.value = { id: 0, nickName: '' };
+  userInfo.value = { id: 0, nickName: '' };
 };
 
 const onDelFriend = async (friend: FriendVO) => {
@@ -314,6 +339,7 @@ const scheduleFriendList = () => {
 
 onActivated(() => {
   scheduleFriendList();
+  void botStore.loadBots().catch(() => undefined);
 });
 </script>
 

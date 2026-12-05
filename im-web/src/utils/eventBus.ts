@@ -22,6 +22,8 @@ export type EventBusEvents = {
   openFullImage: FullImagePayload;
   locateChatMessage: ChatMessage;
   newMessage: ChatMessage;
+  /** 审计导出任务结束（完成或失败），参数为导出记录 id */
+  auditExportReady: number;
 };
 
 const eventBus = mitt<EventBusEvents>();

@@ -30,7 +30,9 @@ export const MESSAGE_TYPE = {
   RTC_FAILED: 105,
   RTC_HANDUP: 106,
   RTC_CANDIDATE: 107,
-  PROFILE_CHANGED: 300
+  PROFILE_CHANGED: 300,
+  BOT_LIST_CHANGED: 301,
+  AUDIT_EXPORT_READY: 302
 } as const;
 
 /** RTC 状态 */
@@ -62,7 +64,8 @@ export const MESSAGE_STATUS = {
 export const CONVERSATION_TYPE = {
   PRIVATE: 1,
   GROUP: 2,
-  SYSTEM: 3
+  SYSTEM: 3,
+  BOT: 4
 } as const;
 
 /** 强制下线类型 */

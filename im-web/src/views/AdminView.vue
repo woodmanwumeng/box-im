@@ -27,7 +27,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
 import { useRoute } from 'vue-router';
-import { UserFilled } from '@element-plus/icons-vue';
+import { Document, OfficeBuilding, UserFilled } from '@element-plus/icons-vue';
 import { useConfigStore } from '@/stores/config';
 
 interface MenuItem {
@@ -38,7 +38,11 @@ interface MenuItem {
 
 const route = useRoute();
 const configStore = useConfigStore();
-const menuItems: MenuItem[] = [{ label: '平台管理员', icon: UserFilled, name: 'AdminPlatformAdmins' }];
+const menuItems: MenuItem[] = [
+  { label: '空间', icon: OfficeBuilding, name: 'AdminSpaces' },
+  { label: '审计', icon: Document, name: 'AdminAudit' },
+  { label: '平台管理员', icon: UserFilled, name: 'AdminPlatformAdmins' }
+];
 </script>
 
 <style lang="scss" scoped>

@@ -17,6 +17,7 @@
           <div class="chat-name-text" :title="conversation.showName">{{ conversation.showName }}</div>
           <div class="chat-tag">
             <el-tag v-if="isSystem" type="danger">{{ '官方' }}</el-tag>
+            <el-tag v-if="isBot" size="small">Bot</el-tag>
           </div>
           <div class="chat-time-text">{{ showTime }}</div>
         </div>
@@ -65,6 +66,7 @@ const rightMenuRef = ref<InstanceType<typeof RightMenu>>();
 const isPrivate = computed(() => props.conversation.type == CONVERSATION_TYPE.PRIVATE);
 const isGroup = computed(() => props.conversation.type == CONVERSATION_TYPE.GROUP);
 const isSystem = computed(() => props.conversation.type == CONVERSATION_TYPE.SYSTEM);
+const isBot = computed(() => props.conversation.type == CONVERSATION_TYPE.BOT);
 const isShowSendName = computed(() => !!props.conversation.sendNickName);
 const showTime = computed(() => (props.conversation.lastSendTime ? toTimeText(props.conversation.lastSendTime, true) : ''));
 
@@ -95,6 +97,10 @@ const menuItems = computed((): RightMenuItem[] => {
   }
   if (isPrivate.value || isGroup.value) {
     items.push({ key: 'INFO', name: '查看资料' });
+  }
+  if (isBot.value) {
+    items.push({ key: 'DELETE', name: '移出会话列表', danger: true });
+    return items;
   }
   if (props.conversation.isDnd) {
     items.push({ key: 'DND', name: '新消息提醒' });

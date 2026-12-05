@@ -72,7 +72,7 @@
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage, ElMessageBox, ElNotification } from 'element-plus';
 import { FullScreen, Management } from '@element-plus/icons-vue';
 import HeadImage from '@/components/common/HeadImage.vue';
 import UserInfo from '@/components/common/UserInfo.vue';
@@ -91,12 +91,16 @@ import { useChatStore } from '@/stores/chat';
 import type { ChatMessage, Conversation, ForceLogoutData } from '@/types';
 import type { FriendVO } from '@/api/friend/types';
 import { useFriendStore } from '@/stores/friend';
+import { botLogout } from '@/api/bot';
+import { useBotStore } from '@/stores/bot';
+import { useBotChatStore } from '@/stores/botChat';
 import { useGroupStore } from '@/stores/group';
 import { useUserStore } from '@/stores/user';
 import { useConfigStore } from '@/stores/config';
 import * as auth from '@/utils/auth';
 import eventBus, { type EventBusEvents, type FullImagePayload } from '@/utils/eventBus';
 import * as wsApi from '@/utils/wssocket';
+import { clearWeknoraSession } from '@/utils/weknoraEmbed';
 import { MESSAGE_TYPE, MESSAGE_STATUS, CONVERSATION_TYPE, FORCE_LOGOUT_TYPE } from '@/utils/enums';
 import { isNormal, isTip, isAction, isRtcPrivate, isRtcGroup } from '@/utils/messageType';
 import { previewContent, previewTip } from '@/utils/messageUtil';
@@ -107,6 +111,8 @@ const route = useRoute();
 const router = useRouter();
 const chatStore = useChatStore();
 const friendStore = useFriendStore();
+const botStore = useBotStore();
+const botChatStore = useBotChatStore();
 const groupStore = useGroupStore();
 const userStore = useUserStore();
 const configStore = useConfigStore();
@@ -140,6 +146,8 @@ const formatBadge = (count: number) => (count > 99 ? '99+' : String(count));
 
 const unloadStore = () => {
   friendStore.clear();
+  botStore.clear();
+  botChatStore.clear();
   groupStore.clear();
   chatStore.clear();
   userStore.clear();
@@ -147,6 +155,9 @@ const unloadStore = () => {
 
 const onExit = () => {
   isExit.value = true;
+  // 吊销 bot-platform 缓存的 WeKnora 会话（需在清除 accessToken 前发出），并清掉同源 WeKnora 前端的令牌
+  void botLogout().catch(() => undefined);
+  clearWeknoraSession();
   unloadStore();
   wsApi.close(3000);
   auth.clearLoginSession(true);
@@ -687,6 +698,9 @@ const loadStore = async () => {
   // 加载好友要在加载会话前面，否则好友在线状态不显示
   await friendStore.loadFriend();
   await Promise.all([groupStore.loadGroup(), configStore.loadConfig(), chatStore.loadConversations()]);
+  // Bot 列表来自 bot-platform，加载失败不影响即时通讯
+  void botStore.loadBots().catch(() => undefined);
+  void botChatStore.load();
 };
 
 const initRealtime = () => {
@@ -795,6 +809,15 @@ const handleForceLogout = (data: ForceLogoutData) => {
 
 const handleSystemMessage = async (msg: ChatMessage) => {
   // 系统消息（封禁改走 cmd=2 FORCE_LOGOUT）
+  if (msg.type === MESSAGE_TYPE.BOT_LIST_CHANGED) {
+    await botStore.loadBots().catch(() => undefined);
+    return;
+  }
+  if (msg.type === MESSAGE_TYPE.AUDIT_EXPORT_READY) {
+    eventBus.emit('auditExportReady', Number(msg.content));
+    ElNotification({ title: '审计导出', message: '导出任务已结束，可在“管理 → 审计 → 导出记录”中查看', type: 'info' });
+    return;
+  }
   if (msg.type !== MESSAGE_TYPE.PROFILE_CHANGED) {
     return;
   }

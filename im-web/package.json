@@ -20,9 +20,12 @@
     "@element-plus/icons-vue": "^2.3.2",
     "axios": "^1.7.7",
     "dexie": "^3.2.7",
+    "dompurify": "^3.5.1",
     "element-plus": "^2.14.3",
+    "highlight.js": "^11.12.0",
     "js-audio-recorder": "^1.0.7",
     "js-base64": "^3.7.7",
+    "markdown-it": "^14.3.3",
     "mitt": "^3.0.1",
     "pinia": "^2.3.1",
     "pinyin-pro": "^3.29.4",
@@ -31,6 +34,7 @@
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.10.2",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue/eslint-config-typescript": "^14.9.0",

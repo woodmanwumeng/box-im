@@ -29,7 +29,7 @@
         <template #default="{ item }">
           <ChatItem
             :conversation="item"
-            :active="item === activeConv"
+            :active="isActiveItem(item)"
             @click="onActiveItem(item)"
             @delete="onDelItem(item)"
             @info="onShowInfo(item)"
@@ -39,7 +39,8 @@
       </VirtualScroller>
     </ResizableAside>
     <el-container class="chat-box">
-      <ChatBox v-if="activeConv" :conversation="activeConv" />
+      <BotChatBox v-if="activeBotTenantId !== undefined" :key="'bot-' + activeBotTenantId" :tenant-id="activeBotTenantId" />
+      <ChatBox v-else-if="activeConv" :conversation="activeConv" />
     </el-container>
     <AddFriend :dialog-visible="showAddFriend" @close="onCloseAddFriend" />
     <GroupMemberInvite ref="groupMemberInviteRef" @success="onCreateGroupSuccess" />
@@ -58,6 +59,7 @@ import VirtualScroller from '@/components/common/VirtualScroller.vue';
 import RightMenu, { type RightMenuItem } from '@/components/common/RightMenu.vue';
 import ChatItem from '@/components/chat/ChatItem.vue';
 import ChatBox from '@/components/chat/ChatBox.vue';
+import BotChatBox from '@/components/bot/chat/BotChatBox.vue';
 import AddFriend from '@/components/friend/AddFriend.vue';
 import GroupMemberInvite from '@/components/group/GroupMemberInvite.vue';
 import { setFriendDnd, setFriendTop } from '@/api/friend';
@@ -70,6 +72,7 @@ import { useChatStore } from '@/stores/chat';
 import type { Conversation } from '@/types';
 import { useFriendStore } from '@/stores/friend';
 import { useGroupStore } from '@/stores/group';
+import { useBotChatStore } from '@/stores/botChat';
 import { CONVERSATION_TYPE } from '@/utils/enums';
 
 type MenuItem = {
@@ -88,7 +91,23 @@ const router = useRouter();
 const chatStore = useChatStore();
 const friendStore = useFriendStore();
 const groupStore = useGroupStore();
-const { activeConversation, conversations, loading } = storeToRefs(chatStore);
+const botChatStore = useBotChatStore();
+const { activeConversation, conversations: imConversations, loading } = storeToRefs(chatStore);
+const { activeTenantId: activeBotTenantId } = storeToRefs(botChatStore);
+
+// Bot 会话与真人会话混排，置顶优先，再按最近时间
+const conversations = computed(() => {
+  const bots = botChatStore.conversations;
+  if (!bots.length) {
+    return imConversations.value;
+  }
+  return [...imConversations.value, ...bots].sort((a, b) => {
+    if (!!a.isTop !== !!b.isTop) {
+      return a.isTop ? -1 : 1;
+    }
+    return b.optTime - a.optTime;
+  });
+});
 const reconnecting = inject<Ref<boolean>>('wsReconnecting', ref(false));
 const searchText = ref('');
 const menuIdx = ref(0);
@@ -101,6 +120,14 @@ const groupMemberInviteRef = ref<InstanceType<typeof GroupMemberInvite>>();
 const activeConv = computed(() => activeConversation.value);
 const isPrivate = (conv: Conversation) => conv.type == CONVERSATION_TYPE.PRIVATE;
 const isGroup = (conv: Conversation) => conv.type == CONVERSATION_TYPE.GROUP;
+const isBot = (conv: Conversation) => conv.type == CONVERSATION_TYPE.BOT;
+
+const isActiveItem = (conv: Conversation) => {
+  if (isBot(conv)) {
+    return activeBotTenantId.value === conv.targetId;
+  }
+  return activeBotTenantId.value === undefined && conv === activeConv.value;
+};
 
 const isShow = (conv: Conversation) => {
   return !searchText.value || conv.showName.includes(searchText.value);
@@ -265,10 +292,19 @@ const onCreateGroupSuccess = async (group: GroupVO) => {
 };
 
 const onActiveItem = (conv: Conversation) => {
+  if (isBot(conv)) {
+    botChatStore.setActive(conv.targetId);
+  } else {
+    botChatStore.setActive(undefined);
+  }
   chatStore.setActive(conv.key);
 };
 
 const onDelItem = async (conv: Conversation) => {
+  if (isBot(conv)) {
+    botChatStore.hide(conv.targetId);
+    return;
+  }
   try {
     await ElMessageBox.confirm(`删除后记录将清空,确认删除与'${conv.showName}'的聊天 ?`, '删除会话', {
       confirmButtonText: '确认',
@@ -297,6 +333,9 @@ const onShowInfo = (conv: Conversation) => {
 };
 
 const onDnd = (conv: Conversation) => {
+  if (isBot(conv)) {
+    return;
+  }
   if (isPrivate(conv)) {
     void doSetFriendDnd(conv, conv.targetId, !conv.isDnd);
   } else if (isGroup(conv)) {
@@ -327,7 +366,9 @@ const doSetGroupDnd = async (conv: Conversation, groupId: number, isDnd: boolean
 };
 
 const onTop = (conv: Conversation) => {
-  if (isPrivate(conv)) {
+  if (isBot(conv)) {
+    botChatStore.setTop(conv.targetId, !conv.isTop);
+  } else if (isPrivate(conv)) {
     void doSetFriendTop(conv, conv.targetId, !conv.isTop);
   } else if (isGroup(conv)) {
     void doSetGroupTop(conv, conv.targetId, !conv.isTop);

@@ -21,6 +21,10 @@ export default defineConfig({
     port: 8080,
     host: true,
     proxy: {
+      '/bot/api': {
+        target: 'http://127.0.0.1:8090',
+        changeOrigin: true
+      },
       '/api': {
         target: 'http://127.0.0.1:8888',
         changeOrigin: true,

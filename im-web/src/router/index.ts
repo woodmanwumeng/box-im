@@ -55,12 +55,30 @@ const router = createRouter({
           meta: { title: '设置' }
         },
         {
+          path: 'space/:tenantId(\\d+)',
+          name: 'SpaceManage',
+          component: () => import('@/views/SpaceManageView.vue'),
+          meta: { title: '管理空间' }
+        },
+        {
           path: 'admin',
           name: 'Admin',
           component: () => import('@/views/AdminView.vue'),
           meta: { title: '管理', requiresPlatformAdmin: true },
-          redirect: '/home/admin/platform-admins',
+          redirect: '/home/admin/spaces',
           children: [
+            {
+              path: 'spaces',
+              name: 'AdminSpaces',
+              component: () => import('@/views/admin/SpaceAdminView.vue'),
+              meta: { title: '空间', requiresPlatformAdmin: true }
+            },
+            {
+              path: 'audit',
+              name: 'AdminAudit',
+              component: () => import('@/views/admin/AuditAdminView.vue'),
+              meta: { title: '审计', requiresPlatformAdmin: true }
+            },
             {
               path: 'platform-admins',
               name: 'AdminPlatformAdmins',
