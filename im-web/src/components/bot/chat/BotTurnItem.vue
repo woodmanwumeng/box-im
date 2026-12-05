@@ -64,7 +64,7 @@ import BotSubtaskPanel from '@/components/bot/chat/BotSubtaskPanel.vue';
 import type { BotVO } from '@/api/bot/types';
 import type { UserVO } from '@/api/user/types';
 import { answerText, taskForPrompt, type BotPrompt, type BotTurn } from '@/utils/botTurn';
-import { renderMarkdown } from '@/utils/markdown';
+import { renderAnswerMarkdown } from '@/utils/markdown';
 
 const props = defineProps({
   turn: { type: Object as PropType<BotTurn>, required: true },
@@ -80,7 +80,7 @@ const emit = defineEmits<{
 }>();
 
 const answer = computed(() => answerText(props.turn));
-const answerHtml = computed(() => renderMarkdown(answer.value + (props.turn.status === 'streaming' ? ' ▍' : '')));
+const answerHtml = computed(() => renderAnswerMarkdown(answer.value, props.turn.status === 'streaming' ? ' ▍' : ''));
 const toolSteps = computed(() => props.turn.steps.filter((s) => !s.delegate));
 const hasSubtasks = computed(() => props.turn.tasks.length > 0 || props.turn.steps.some((s) => s.delegate));
 
@@ -252,6 +252,40 @@ const promptSource = (prompt: BotPrompt) => {
   :deep(ul),
   :deep(ol) {
     padding-left: 20px;
+  }
+
+  :deep(.citation) {
+    display: inline-block;
+    max-width: 180px;
+    margin: 0 2px;
+    padding: 0 6px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--im-color-primary-light-9);
+    color: var(--im-color-primary);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: 1px;
+    text-decoration: none;
+    cursor: default;
+  }
+
+  :deep(.citation-kb)::before {
+    content: '📄 ';
+  }
+
+  :deep(a.citation-web) {
+    cursor: pointer;
+
+    &::before {
+      content: '🔗 ';
+    }
+
+    &:hover {
+      background: var(--im-color-primary-light-8);
+    }
   }
 }
 </style>
