@@ -41,8 +41,8 @@
           :rows="4"
           resize="none"
           maxlength="8000"
-          :placeholder="`发消息给 ${bot.displayName}，Enter 发送，Shift + Enter 换行`"
-          @keydown.enter.exact.prevent="onSend" />
+          :placeholder="`发消息给 ${bot.displayName}，Enter 换行，Shift + Enter 发送`"
+          @keydown.enter.shift.exact.prevent="onSend" />
         <div class="footer-actions">
           <el-button v-if="streaming" :icon="VideoPause" @click="onStop">停止</el-button>
           <el-button v-else type="primary" :icon="Promotion" :disabled="!draft.trim()" @click="onSend">发送</el-button>

@@ -106,22 +106,25 @@ const promptSource = (prompt: BotPrompt) => {
 .bot-turn {
   display: flex;
   gap: 10px;
-  padding: 10px 16px;
+  padding: 10px 20px;
   text-align: left;
+  font-size: 14px;
+  color: #1f2329;
 
   &.user {
     justify-content: flex-end;
   }
 
   .bubble {
-    max-width: 720px;
-    padding: 8px 12px;
+    padding: 8px 14px;
     border-radius: 8px;
     word-break: break-word;
   }
 
   .user-bubble {
+    max-width: min(720px, 75%);
     white-space: pre-wrap;
+    line-height: 1.6;
     color: #fff;
     background: var(--im-color-primary);
   }
@@ -138,8 +141,11 @@ const promptSource = (prompt: BotPrompt) => {
   }
 
   .assistant-bubble {
-    display: inline-block;
+    display: block;
+    width: fit-content;
     min-width: 120px;
+    max-width: min(1000px, 100%);
+    padding: 12px 16px;
     background: #fff;
     box-shadow: var(--im-box-shadow-lighter);
   }
@@ -147,7 +153,7 @@ const promptSource = (prompt: BotPrompt) => {
   details {
     margin-bottom: 6px;
     color: var(--im-text-color-light);
-    font-size: var(--im-font-size-small);
+    font-size: 12px;
 
     summary {
       cursor: pointer;
@@ -191,7 +197,7 @@ const promptSource = (prompt: BotPrompt) => {
     margin-top: 8px;
     padding-top: 6px;
     border-top: 1px dashed rgba(0, 0, 0, 0.08);
-    font-size: var(--im-font-size-small);
+    font-size: 12px;
 
     .references-title {
       color: var(--im-text-color-light);
@@ -208,7 +214,7 @@ const promptSource = (prompt: BotPrompt) => {
   .turn-status {
     margin-top: 6px;
     color: var(--im-text-color-light);
-    font-size: var(--im-font-size-small);
+    font-size: 12px;
 
     &.warning {
       color: var(--im-color-warning);
@@ -221,37 +227,135 @@ const promptSource = (prompt: BotPrompt) => {
 }
 
 .markdown-body {
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #1f2329;
+
+  > :deep(:first-child) {
+    margin-top: 0;
+  }
+
+  > :deep(:last-child) {
+    margin-bottom: 0;
+  }
 
   :deep(p) {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
   }
 
-  :deep(pre.hljs) {
-    padding: 8px 10px;
-    overflow: auto;
-    border-radius: 4px;
-    background: #f6f8fa;
-    font-size: 12px;
+  :deep(h1),
+  :deep(h2),
+  :deep(h3),
+  :deep(h4),
+  :deep(h5),
+  :deep(h6) {
+    margin: 16px 0 8px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #1f2329;
   }
 
-  :deep(code) {
-    font-family: Menlo, Consolas, monospace;
+  :deep(h1) {
+    font-size: 18px;
   }
 
-  :deep(table) {
-    border-collapse: collapse;
+  :deep(h2) {
+    padding-bottom: 4px;
+    border-bottom: 1px solid #eef0f3;
+    font-size: 16px;
+  }
 
-    td,
-    th {
-      padding: 4px 8px;
-      border: 1px solid rgba(0, 0, 0, 0.1);
+  :deep(h3) {
+    font-size: 15px;
+  }
+
+  :deep(h4),
+  :deep(h5),
+  :deep(h6) {
+    font-size: 14px;
+  }
+
+  :deep(strong) {
+    font-weight: 600;
+  }
+
+  :deep(a:not(.citation)) {
+    color: var(--im-color-primary);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
     }
   }
 
   :deep(ul),
   :deep(ol) {
-    padding-left: 20px;
+    margin: 0 0 8px;
+    padding-left: 22px;
+  }
+
+  :deep(li) {
+    margin: 2px 0;
+
+    > p {
+      margin: 0;
+    }
+  }
+
+  :deep(blockquote) {
+    margin: 0 0 8px;
+    padding: 4px 12px;
+    border-left: 3px solid var(--im-color-primary-light-5);
+    background: #f7f8fa;
+    color: #646a73;
+  }
+
+  :deep(hr) {
+    margin: 12px 0;
+    border: none;
+    border-top: 1px solid #eef0f3;
+  }
+
+  :deep(pre.hljs) {
+    margin: 0 0 8px;
+    padding: 10px 12px;
+    overflow: auto;
+    border-radius: 6px;
+    background: #f6f8fa;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  :deep(code) {
+    font-family: Menlo, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  :deep(:not(pre) > code) {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #f2f3f5;
+    color: #c7254e;
+  }
+
+  :deep(table) {
+    display: block;
+    max-width: 100%;
+    margin: 0 0 8px;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 13px;
+
+    td,
+    th {
+      padding: 6px 10px;
+      border: 1px solid #e5e6eb;
+    }
+
+    th {
+      background: #f7f8fa;
+      font-weight: 600;
+    }
   }
 
   :deep(.citation) {
