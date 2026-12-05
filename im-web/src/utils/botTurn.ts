@@ -100,6 +100,22 @@ export const answerText = (turn: BotTurn) =>
 
 export const isActive = (turn: BotTurn) => turn.status === 'streaming';
 
+export const EMPTY_ANSWER_ERROR = '没有生成回答，可能是模型未配置或调用失败';
+
+const isEmptyAnswer = (turn: BotTurn) =>
+  !answerText(turn).trim() && !turn.thinking && !turn.steps.length && !turn.tasks.length && !turn.prompts.length;
+
+const markDone = (turn: BotTurn) => {
+  if (turn.error) {
+    turn.status = 'error';
+  } else if (isEmptyAnswer(turn)) {
+    turn.status = 'error';
+    turn.error = EMPTY_ANSWER_ERROR;
+  } else {
+    turn.status = 'done';
+  }
+};
+
 export const taskForStep = (turn: BotTurn, step: BotStep) => turn.tasks.find((task) => task.name === step.taskName);
 
 export const taskForPrompt = (turn: BotTurn, prompt: BotPrompt) => turn.tasks.find((task) => task.prompt_id === prompt.pendingId);
@@ -229,7 +245,7 @@ export const applyEvent = (turn: BotTurn, event: WkStreamEvent): string | undefi
       if (data.suspended) {
         turn.status = 'awaiting';
       } else if (turn.status === 'streaming' || turn.status === 'awaiting') {
-        turn.status = turn.error ? 'error' : 'done';
+        markDone(turn);
       }
       turn.steps.forEach((s) => (s.pending = false));
       break;
@@ -293,7 +309,7 @@ export const fromHistory = (message: WkMessage): BotTurn => {
   const prompts = [...(message.pending_prompt ? [message.pending_prompt] : []), ...(message.delegated_prompts || [])];
   prompts.forEach((p) => addPrompt(turn, promptFromHistory(p)));
   if (message.is_completed) {
-    turn.status = 'done';
+    markDone(turn);
   } else if (message.run_state === 'awaiting_input') {
     turn.status = 'awaiting';
   } else {

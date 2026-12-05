@@ -107,6 +107,7 @@ const promptSource = (prompt: BotPrompt) => {
   display: flex;
   gap: 10px;
   padding: 10px 16px;
+  text-align: left;
 
   &.user {
     justify-content: flex-end;
