@@ -86,6 +86,8 @@ export interface DelegateCandidateVO {
   agentId: string;
   name: string;
   description?: string;
+  shared?: boolean;
+  sourceName?: string;
 }
 
 export interface ModelOptionVO {

@@ -23,20 +23,20 @@
       </el-form-item>
       <el-form-item :label="'委派方式'">
         <el-radio-group v-model="form.mode">
-          <el-radio value="all">{{ '空间内全部智能体' }}</el-radio>
+          <el-radio value="all">{{ '全部智能体（含共享）' }}</el-radio>
           <el-radio value="allowlist">{{ '仅白名单' }}</el-radio>
         </el-radio-group>
       </el-form-item>
       <el-form-item v-if="form.mode === 'allowlist'" :label="'白名单'">
         <el-select v-model="form.agentIds" multiple filterable :placeholder="'选择可被委派的智能体'" class="full">
-          <el-option v-for="agent in coordinator?.candidates || []" :key="agent.agentId" :label="agent.name" :value="agent.agentId">
-            <span>{{ agent.name }}</span>
+          <el-option v-for="agent in coordinator?.candidates || []" :key="agent.agentId" :label="candidateLabel(agent)" :value="agent.agentId">
+            <span>{{ candidateLabel(agent) }}</span>
             <span v-if="agent.description" class="option-desc">{{ agent.description }}</span>
           </el-option>
         </el-select>
       </el-form-item>
       <el-form-item v-else :label="'可委派'">
-        <span v-if="coordinator?.candidates.length" class="muted">{{ coordinator.candidates.map((a) => a.name).join('、') }}</span>
+        <span v-if="coordinator?.candidates.length" class="muted">{{ coordinator.candidates.map(candidateLabel).join('、') }}</span>
         <span v-else class="muted">{{ '空间内还没有其他智能体，可在“管理空间 → 智能体”中创建' }}</span>
       </el-form-item>
       <el-form-item :label="'临时工作者'">
@@ -64,7 +64,7 @@
 import { reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { getCoordinator, updateCoordinator } from '@/api/bot';
-import type { CoordinatorVO, DelegationMode, UpdateCoordinatorDTO } from '@/api/bot/types';
+import type { CoordinatorVO, DelegateCandidateVO, DelegationMode, UpdateCoordinatorDTO } from '@/api/bot/types';
 import { useUserStore } from '@/stores/user';
 
 const props = defineProps<{ modelValue: boolean; tenantId?: number; name?: string }>();
@@ -75,6 +75,9 @@ const emit = defineEmits<{
 
 const userStore = useUserStore();
 const coordinator = ref<CoordinatorVO>();
+
+const candidateLabel = (agent: DelegateCandidateVO) =>
+  agent.shared ? `${agent.name}（共享${agent.sourceName ? '·' + agent.sourceName : ''}）` : agent.name;
 const loading = ref(false);
 const saving = ref(false);
 const form = reactive<{
