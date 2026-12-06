@@ -47,6 +47,7 @@ import type { EmbeddedPage } from '@/api/bot/types';
 import { useBotStore } from '@/stores/bot';
 import { useUserStore } from '@/stores/user';
 import { EMBED_THEME_MESSAGE, embeddedFrameUrl } from '@/utils/weknoraEmbed';
+import { trackActivity } from '@/utils/idle';
 
 const PAGES: { value: EmbeddedPage; label: string }[] = [
   { value: 'knowledge-bases', label: '知识库' },
@@ -101,7 +102,9 @@ const reload = (page: EmbeddedPage) => {
 };
 
 const onFrameLoad = (page: EmbeddedPage) => {
-  frameElements[page]?.contentWindow?.postMessage({ type: EMBED_THEME_MESSAGE, mode: 'light' }, window.location.origin);
+  const frameWindow = frameElements[page]?.contentWindow;
+  frameWindow?.postMessage({ type: EMBED_THEME_MESSAGE, mode: 'light' }, window.location.origin);
+  trackActivity(frameWindow);
 };
 
 const onProfileChanged = () => {

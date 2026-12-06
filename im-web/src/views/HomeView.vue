@@ -101,6 +101,7 @@ import * as auth from '@/utils/auth';
 import eventBus, { type EventBusEvents, type FullImagePayload } from '@/utils/eventBus';
 import * as wsApi from '@/utils/wssocket';
 import { clearWeknoraSession } from '@/utils/weknoraEmbed';
+import { startIdleWatch } from '@/utils/idle';
 import { MESSAGE_TYPE, MESSAGE_STATUS, CONVERSATION_TYPE, FORCE_LOGOUT_TYPE } from '@/utils/enums';
 import { isNormal, isTip, isAction, isRtcPrivate, isRtcGroup } from '@/utils/messageType';
 import { previewContent, previewTip } from '@/utils/messageUtil';
@@ -844,12 +845,24 @@ watch(
   { immediate: true }
 );
 
+let stopIdleWatch: (() => void) | undefined;
+
 onMounted(() => {
   eventBus.on('openUserInfo', onOpenUserInfo);
   eventBus.on('openGroupInfo', onOpenGroupInfo);
   eventBus.on('openFullImage', onOpenFullImage);
   eventBus.on('openPrivateVideo', onOpenPrivateVideo);
   eventBus.on('openGroupVideo', onOpenGroupVideo);
+  stopIdleWatch = startIdleWatch({
+    isBusy: () => rtcPrivateVideoRef.value?.isBusy() ?? false,
+    onTimeout: () => {
+      if (isExit.value) {
+        return;
+      }
+      onExit();
+      void ElMessageBox.alert('长时间未操作，已自动退出登录，请重新登录', '登录超时', { confirmButtonText: '确定' });
+    }
+  });
   wsApi.close();
   void loadStore()
     .then(() => {
@@ -862,6 +875,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stopIdleWatch?.();
   eventBus.off('openUserInfo', onOpenUserInfo);
   eventBus.off('openGroupInfo', onOpenGroupInfo);
   eventBus.off('openFullImage', onOpenFullImage);

@@ -51,6 +51,7 @@ import { Lock, User } from '@element-plus/icons-vue';
 import AuthBackground from '@/components/auth/AuthBackground.vue';
 import Icp from '@/components/common/Icp.vue';
 import * as auth from '@/utils/auth';
+import { isIdleExpired, markActive } from '@/utils/idle';
 import { TERMINAL_TYPE } from '@/utils/enums';
 import { login } from '@/api/login';
 import type { LoginDTO } from '@/api/login/types';
@@ -117,9 +118,15 @@ const submitForm = async () => {
 };
 
 const tryAutoLogin = async () => {
+  if (isIdleExpired()) {
+    auth.clearLoginSession(true);
+    isAutoLogin.value = false;
+    return;
+  }
   loading.value = true;
   try {
     await auth.refreshLogin();
+    markActive(true);
     await router.push('/home/chat');
   } catch {
     auth.clearLoginSession(true);

@@ -18,13 +18,7 @@
             class="rtc-video-friend"
             :element-loading-text="'等待对方接听...'"
             element-loading-background="rgba(0, 0, 0, 0.1)">
-            <HeadImage
-              class="friend-head-image"
-              :id="friend.id"
-              :size="80"
-              :name="friend.nickName"
-              :url="friend.headImage"
-              radius="0" />
+            <HeadImage class="friend-head-image" :id="friend.id" :size="80" :name="friend.nickName" :url="friend.headImage" radius="0" />
             <video ref="remoteVideoRef" autoplay />
           </div>
           <div class="rtc-video-mine">
@@ -413,7 +407,10 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onQuit);
   onQuit();
 });
-defineExpose({ open, onRTCMessage });
+/** 是否正在呼叫或通话中 */
+const isBusy = () => !isClose.value;
+
+defineExpose({ open, onRTCMessage, isBusy });
 </script>
 
 <style lang="scss" scoped>

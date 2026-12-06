@@ -1,5 +1,6 @@
 import request from '@/utils/request';
 import type { LoginVO } from '@/api/login/types';
+import { markActive } from '@/utils/idle';
 
 const AUTO_LOGIN_KEY = 'isAutoLogin';
 const USERNAME_KEY = 'username';
@@ -42,6 +43,7 @@ export const getRefreshToken = (): string => {
 export const saveLoginSession = (data: LoginVO, { autoLogin, userName }: SaveLoginOptions): void => {
   sessionStorage.setItem('accessToken', data.accessToken);
   sessionStorage.setItem('refreshToken', data.refreshToken);
+  markActive(true);
   localStorage.setItem(AUTO_LOGIN_KEY, JSON.stringify(autoLogin));
   if (userName) {
     localStorage.setItem(USERNAME_KEY, userName);

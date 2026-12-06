@@ -12,6 +12,7 @@ interface ImportMetaEnv {
   readonly VITE_APP_BOT_API: string;
   readonly VITE_APP_WEKNORA_BASE: string;
   readonly VITE_APP_WS_URL: string;
+  readonly VITE_APP_IDLE_TIMEOUT_MINUTES?: string;
 }
 
 interface ImportMeta {
