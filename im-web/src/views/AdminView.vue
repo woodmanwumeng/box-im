@@ -39,7 +39,7 @@ interface MenuItem {
 const route = useRoute();
 const configStore = useConfigStore();
 const menuItems: MenuItem[] = [
-  { label: '空间', icon: OfficeBuilding, name: 'AdminSpaces' },
+  { label: '机器人(Bot)', icon: OfficeBuilding, name: 'AdminSpaces' },
   { label: '审计', icon: Document, name: 'AdminAudit' },
   { label: '平台管理员', icon: UserFilled, name: 'AdminPlatformAdmins' }
 ];

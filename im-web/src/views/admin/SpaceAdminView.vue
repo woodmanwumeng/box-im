@@ -2,8 +2,8 @@
   <div class="space-admin">
     <section class="section">
       <div class="section-header">
-        <h4 class="section-title">{{ '空间' }}</h4>
-        <el-button type="primary" @click="openCreateDialog">{{ '创建空间' }}</el-button>
+        <h4 class="section-title">{{ '机器人(Bot)' }}</h4>
+        <el-button type="primary" @click="openCreateDialog">{{ '创建机器人(Bot)' }}</el-button>
       </div>
       <el-table v-loading="loading" :data="spaces" row-key="tenantId">
         <el-table-column :label="'头像'" width="80">
@@ -20,9 +20,9 @@
             <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="'操作'" width="290">
+        <el-table-column :label="'操作'" width="340">
           <template #default="{ row }">
-            <el-button type="primary" link @click="openManage(row)">{{ '管理空间' }}</el-button>
+            <el-button type="primary" link @click="openManage(row)">{{ '管理机器人(Bot)' }}</el-button>
             <el-button type="primary" link @click="openDrawer(row, 'profile')">{{ '资料' }}</el-button>
             <el-button type="primary" link @click="openDrawer(row, 'coordinator')">{{ '委派' }}</el-button>
             <el-button type="primary" link @click="openMembers(row)">{{ '成员' }}</el-button>
@@ -32,7 +32,7 @@
       </el-table>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="'创建空间'" width="520px" :close-on-click-modal="false" @closed="resetForm">
+    <el-dialog v-model="dialogVisible" :title="'创建机器人(Bot)'" width="520px" :close-on-click-modal="false" @closed="resetForm">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px" @submit.prevent>
         <el-form-item :label="'Bot 昵称'" prop="displayName">
           <el-input v-model="form.displayName" maxlength="64" :placeholder="'如：天气助手'" />
@@ -152,7 +152,7 @@ const onCreate = async () => {
       avatar: form.avatar.trim(),
       sort: form.sort
     });
-    ElMessage.success('空间已创建');
+    ElMessage.success('机器人(Bot)已创建');
     dialogVisible.value = false;
     await loadSpaces();
   } catch {
@@ -165,15 +165,15 @@ const onCreate = async () => {
 const onDelete = async (space: SpaceVO) => {
   try {
     await ElMessageBox.confirm(
-      `删除后空间内的知识库、智能体和对话都将不可用，成员的通讯录中不再显示 “${space.displayName}”。确定删除吗？`,
-      '删除空间',
+      `删除后该机器人(Bot)的知识库、智能体和对话都将不可用，成员的通讯录中不再显示 “${space.displayName}”。确定删除吗？`,
+      '删除机器人(Bot)',
       { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
     );
   } catch {
     return;
   }
   await deleteSpace(space.tenantId);
-  ElMessage.success('空间已删除');
+  ElMessage.success('机器人(Bot)已删除');
   await loadSpaces();
 };
 

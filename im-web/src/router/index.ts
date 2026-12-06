@@ -71,7 +71,7 @@ const router = createRouter({
               path: 'spaces',
               name: 'AdminSpaces',
               component: () => import('@/views/admin/SpaceAdminView.vue'),
-              meta: { title: '空间', requiresPlatformAdmin: true }
+              meta: { title: '机器人(Bot)', requiresPlatformAdmin: true }
             },
             {
               path: 'audit',
