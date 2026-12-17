@@ -2,7 +2,11 @@
   <div>
     <div class="chat-item" :class="{ active }" @click="emit('click')" @contextmenu.prevent="showRightMenu">
       <div class="chat-left">
+        <div v-if="isCollab" class="collab-square-avatar" :title="conversation.showName">
+          {{ (conversation.showName || '协').slice(0, 1) }}
+        </div>
         <HeadImage
+          v-else
           :url="conversation.headImage"
           :name="conversation.showName"
           :size="45"
@@ -18,6 +22,8 @@
           <div class="chat-tag">
             <el-tag v-if="isSystem" type="danger">{{ '官方' }}</el-tag>
             <el-tag v-if="isBot" size="small">Bot</el-tag>
+            <el-tag v-if="isPrivateBot" size="small" type="warning">私有</el-tag>
+            <el-tag v-if="isCollab" size="small" class="collab-dark-tag">协同</el-tag>
           </div>
           <div class="chat-time-text">{{ showTime }}</div>
         </div>
@@ -67,6 +73,8 @@ const isPrivate = computed(() => props.conversation.type == CONVERSATION_TYPE.PR
 const isGroup = computed(() => props.conversation.type == CONVERSATION_TYPE.GROUP);
 const isSystem = computed(() => props.conversation.type == CONVERSATION_TYPE.SYSTEM);
 const isBot = computed(() => props.conversation.type == CONVERSATION_TYPE.BOT);
+const isPrivateBot = computed(() => props.conversation.type == CONVERSATION_TYPE.PRIVATE_BOT);
+const isCollab = computed(() => props.conversation.type == CONVERSATION_TYPE.COLLAB);
 const isShowSendName = computed(() => !!props.conversation.sendNickName);
 const showTime = computed(() => (props.conversation.lastSendTime ? toTimeText(props.conversation.lastSendTime, true) : ''));
 
@@ -98,8 +106,8 @@ const menuItems = computed((): RightMenuItem[] => {
   if (isPrivate.value || isGroup.value) {
     items.push({ key: 'INFO', name: '查看资料' });
   }
-  if (isBot.value) {
-    items.push({ key: 'DELETE', name: '移出会话列表', danger: true });
+  if (isBot.value || isPrivateBot.value || isCollab.value) {
+    items.push({ key: 'DELETE', name: isCollab.value ? '删除协同室' : '移出会话列表', danger: true });
     return items;
   }
   if (props.conversation.isDnd) {
@@ -147,6 +155,21 @@ const onSelectMenu = (item: RightMenuItem) => {
     justify-content: center;
     align-items: center;
 
+    .collab-square-avatar {
+      width: 45px;
+      height: 45px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: #f8fafc;
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
     .unread-text {
       position: absolute;
       background-color: var(--im-color-danger);
@@ -169,6 +192,12 @@ const onSelectMenu = (item: RightMenuItem) => {
     position: relative;
     padding-left: 10px;
     text-align: left;
+
+    :deep(.collab-dark-tag) {
+      background-color: #1e293b;
+      border-color: #0f172a;
+      color: #f8fafc;
+    }
     overflow: hidden;
 
     .chat-name {

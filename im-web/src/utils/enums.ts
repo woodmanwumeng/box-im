@@ -65,7 +65,9 @@ export const CONVERSATION_TYPE = {
   PRIVATE: 1,
   GROUP: 2,
   SYSTEM: 3,
-  BOT: 4
+  BOT: 4,
+  PRIVATE_BOT: 5,
+  COLLAB: 6
 } as const;
 
 /** 强制下线类型 */

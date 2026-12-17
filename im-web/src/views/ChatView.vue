@@ -39,11 +39,14 @@
       </VirtualScroller>
     </ResizableAside>
     <el-container class="chat-box">
-      <BotChatBox v-if="activeBotTenantId !== undefined" :key="'bot-' + activeBotTenantId" :tenant-id="activeBotTenantId" />
+      <CollabChatBox v-if="activeCollabRoomId !== undefined" :key="'collab-' + activeCollabRoomId" :room-id="activeCollabRoomId" />
+      <PrivateBotChatBox v-else-if="activePrivateBotId !== undefined" :key="'pbot-' + activePrivateBotId" :bot-id="activePrivateBotId" />
+      <BotChatBox v-else-if="activeBotTenantId !== undefined" :key="'bot-' + activeBotTenantId" :tenant-id="activeBotTenantId" />
       <ChatBox v-else-if="activeConv" :conversation="activeConv" />
     </el-container>
     <AddFriend :dialog-visible="showAddFriend" @close="onCloseAddFriend" />
     <GroupMemberInvite ref="groupMemberInviteRef" @success="onCreateGroupSuccess" />
+    <CollabRoomDrawer v-model="showCreateCollab" @saved="onCreateCollabSuccess" />
     <RightMenu ref="rightMenuRef" @select="onSelectMenu" />
   </el-container>
 </template>
@@ -60,6 +63,9 @@ import RightMenu, { type RightMenuItem } from '@/components/common/RightMenu.vue
 import ChatItem from '@/components/chat/ChatItem.vue';
 import ChatBox from '@/components/chat/ChatBox.vue';
 import BotChatBox from '@/components/bot/chat/BotChatBox.vue';
+import PrivateBotChatBox from '@/components/bot/chat/PrivateBotChatBox.vue';
+import CollabChatBox from '@/components/bot/chat/CollabChatBox.vue';
+import CollabRoomDrawer from '@/components/bot/CollabRoomDrawer.vue';
 import AddFriend from '@/components/friend/AddFriend.vue';
 import GroupMemberInvite from '@/components/group/GroupMemberInvite.vue';
 import { setFriendDnd, setFriendTop } from '@/api/friend';
@@ -73,6 +79,9 @@ import type { Conversation } from '@/types';
 import { useFriendStore } from '@/stores/friend';
 import { useGroupStore } from '@/stores/group';
 import { useBotChatStore } from '@/stores/botChat';
+import { usePrivateBotStore } from '@/stores/privateBot';
+import { collabConversationKey, useCollabStore } from '@/stores/collab';
+import { deleteCollabRoom, type CollabRoomVO } from '@/api/bot/collab';
 import { CONVERSATION_TYPE } from '@/utils/enums';
 
 type MenuItem = {
@@ -92,16 +101,23 @@ const chatStore = useChatStore();
 const friendStore = useFriendStore();
 const groupStore = useGroupStore();
 const botChatStore = useBotChatStore();
+const privateBotStore = usePrivateBotStore();
+const collabStore = useCollabStore();
 const { activeConversation, conversations: imConversations, loading } = storeToRefs(chatStore);
 const { activeTenantId: activeBotTenantId } = storeToRefs(botChatStore);
+const { activeBotId: activePrivateBotId } = storeToRefs(privateBotStore);
+const { activeRoomId: activeCollabRoomId } = storeToRefs(collabStore);
+const showCreateCollab = ref(false);
 
-// Bot 会话与真人会话混排，置顶优先，再按最近时间
+// Bot 会话、私有模型会话、多 Bot 协同室与真人会话混排，置顶优先，再按最近时间
 const conversations = computed(() => {
   const bots = botChatStore.conversations;
-  if (!bots.length) {
+  const privateBots = privateBotStore.conversations;
+  const collabs = collabStore.conversations;
+  if (!bots.length && !privateBots.length && !collabs.length) {
     return imConversations.value;
   }
-  return [...imConversations.value, ...bots].sort((a, b) => {
+  return [...imConversations.value, ...bots, ...privateBots, ...collabs].sort((a, b) => {
     if (!!a.isTop !== !!b.isTop) {
       return a.isTop ? -1 : 1;
     }
@@ -121,12 +137,26 @@ const activeConv = computed(() => activeConversation.value);
 const isPrivate = (conv: Conversation) => conv.type == CONVERSATION_TYPE.PRIVATE;
 const isGroup = (conv: Conversation) => conv.type == CONVERSATION_TYPE.GROUP;
 const isBot = (conv: Conversation) => conv.type == CONVERSATION_TYPE.BOT;
+const isPrivateBot = (conv: Conversation) => conv.type == CONVERSATION_TYPE.PRIVATE_BOT;
+const isCollab = (conv: Conversation) => conv.type == CONVERSATION_TYPE.COLLAB;
+const collabRoomIdOf = (conv: Conversation) => conv.key.replace(/^collab:/, '');
 
 const isActiveItem = (conv: Conversation) => {
+  if (isCollab(conv)) {
+    return activeCollabRoomId.value === collabRoomIdOf(conv);
+  }
+  if (isPrivateBot(conv)) {
+    return activePrivateBotId.value === conv.targetId;
+  }
   if (isBot(conv)) {
     return activeBotTenantId.value === conv.targetId;
   }
-  return activeBotTenantId.value === undefined && conv === activeConv.value;
+  return (
+    activeBotTenantId.value === undefined &&
+    activePrivateBotId.value === undefined &&
+    activeCollabRoomId.value === undefined &&
+    conv === activeConv.value
+  );
 };
 
 const isShow = (conv: Conversation) => {
@@ -234,6 +264,7 @@ const menuItems = computed((): MenuItem[] => {
 
 const addMenuItems = computed((): RightMenuItem[] => {
   return [
+    { key: 'CREATE_COLLAB', name: '新建多 Bot 协同室' },
     { key: 'ADD_FRIEND', name: '添加好友' },
     { key: 'CREATE_GROUP', name: '发起群聊' }
   ];
@@ -264,11 +295,18 @@ const onClickAddMenu = (e: MouseEvent) => {
 };
 
 const onSelectMenu = (item: RightMenuItem) => {
-  if (item.key === 'ADD_FRIEND') {
+  if (item.key === 'CREATE_COLLAB') {
+    showCreateCollab.value = true;
+  } else if (item.key === 'ADD_FRIEND') {
     showAddFriend.value = true;
   } else if (item.key === 'CREATE_GROUP') {
     groupMemberInviteRef.value?.openCreate();
   }
+};
+
+const onCreateCollabSuccess = (room: CollabRoomVO) => {
+  chatStore.setActive(collabConversationKey(room.id));
+  collabStore.open(room.id);
 };
 
 const onCloseAddFriend = () => {
@@ -292,15 +330,45 @@ const onCreateGroupSuccess = async (group: GroupVO) => {
 };
 
 const onActiveItem = (conv: Conversation) => {
-  if (isBot(conv)) {
+  if (isCollab(conv)) {
+    collabStore.setActive(collabRoomIdOf(conv));
+    privateBotStore.setActive(undefined);
+    botChatStore.setActive(undefined);
+  } else if (isPrivateBot(conv)) {
+    collabStore.setActive(undefined);
+    privateBotStore.setActive(conv.targetId);
+    botChatStore.setActive(undefined);
+  } else if (isBot(conv)) {
+    collabStore.setActive(undefined);
+    privateBotStore.setActive(undefined);
     botChatStore.setActive(conv.targetId);
   } else {
+    collabStore.setActive(undefined);
+    privateBotStore.setActive(undefined);
     botChatStore.setActive(undefined);
   }
   chatStore.setActive(conv.key);
 };
 
 const onDelItem = async (conv: Conversation) => {
+  if (isCollab(conv)) {
+    const rid = collabRoomIdOf(conv);
+    try {
+      await ElMessageBox.confirm(`确认删除多 Bot 协同室「${conv.showName}」及其记录？`, '删除协同室', {
+        confirmButtonText: '确认',
+        cancelButtonText: '取消',
+        type: 'warning'
+      });
+      await deleteCollabRoom(rid);
+      collabStore.removeRoomLocal(rid);
+      ElMessage.success('已删除协同室');
+    } catch {}
+    return;
+  }
+  if (isPrivateBot(conv)) {
+    privateBotStore.hide(conv.targetId);
+    return;
+  }
   if (isBot(conv)) {
     botChatStore.hide(conv.targetId);
     return;
@@ -333,7 +401,7 @@ const onShowInfo = (conv: Conversation) => {
 };
 
 const onDnd = (conv: Conversation) => {
-  if (isBot(conv)) {
+  if (isBot(conv) || isPrivateBot(conv) || isCollab(conv)) {
     return;
   }
   if (isPrivate(conv)) {
@@ -366,7 +434,11 @@ const doSetGroupDnd = async (conv: Conversation, groupId: number, isDnd: boolean
 };
 
 const onTop = (conv: Conversation) => {
-  if (isBot(conv)) {
+  if (isCollab(conv)) {
+    collabStore.setTop(collabRoomIdOf(conv), !conv.isTop);
+  } else if (isPrivateBot(conv)) {
+    privateBotStore.setTop(conv.targetId, !conv.isTop);
+  } else if (isBot(conv)) {
     botChatStore.setTop(conv.targetId, !conv.isTop);
   } else if (isPrivate(conv)) {
     void doSetFriendTop(conv, conv.targetId, !conv.isTop);

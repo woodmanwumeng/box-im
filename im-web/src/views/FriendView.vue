@@ -25,6 +25,28 @@
               :active="bot.tenantId === activeBot?.tenantId"
               @click="onActiveBot(bot)" />
           </template>
+          <div class="letter letter-with-action">
+            <span>私有Bot</span>
+            <el-button link type="primary" size="small" :icon="Plus" @click.stop="onCreatePrivateBot">添加</el-button>
+          </div>
+          <div
+            v-for="pbot in filteredPrivateBots"
+            :key="'pbot-' + pbot.id"
+            class="private-bot-item"
+            :class="{ active: pbot.id === activePrivateBot?.id }"
+            @click="onActivePrivateBot(pbot)">
+            <HeadImage :id="pbot.id" :size="42" :name="pbot.name" :url="pbot.avatar || undefined" />
+            <div class="pbot-info">
+              <div class="pbot-name">
+                <span class="pbot-name-text" :title="pbot.name">{{ pbot.name }}</span>
+                <span class="private-tag">私有</span>
+              </div>
+              <div class="pbot-model" :title="pbot.modelName">{{ pbot.modelName }}</div>
+            </div>
+          </div>
+          <div v-if="!filteredPrivateBots.length && !searchText" class="private-bot-empty" @click="onCreatePrivateBot">
+            配置自己的 API Key，创建独立外网模型助手
+          </div>
           <div v-for="(friends, i) in friendValues" :key="friendKeys[i]">
             <div class="letter">{{ friendKeys[i] }}</div>
             <div v-for="friend in friends" :id="String(friend.id)" :key="friend.id">
@@ -39,8 +61,13 @@
         </template>
       </el-scrollbar>
     </ResizableAside>
-    <BotInfo v-if="activeBot" :bot="activeBot" />
-    <el-container v-show="userInfo.id && !activeBot" class="container">
+    <PrivateBotInfo
+      v-if="activePrivateBot"
+      :bot="activePrivateBot"
+      @edit="onEditPrivateBot"
+      @deleted="onPrivateBotDeleted" />
+    <BotInfo v-else-if="activeBot" :bot="activeBot" />
+    <el-container v-show="userInfo.id && !activeBot && !activePrivateBot" class="container">
       <div class="header">
         <div class="nick-name">{{ userInfo.nickName }}</div>
       </div>
@@ -99,6 +126,7 @@
     </el-container>
     <RightMenu ref="rightMenuRef" @select="onSelectMenu" />
     <CleanMessageConfirm ref="cleanMessageConfirmRef" />
+    <PrivateBotDrawer v-model="showPrivateBotDrawer" :bot="editingPrivateBot" @saved="onPrivateBotSaved" />
   </el-container>
 </template>
 
@@ -112,6 +140,8 @@ import AddFriend from '@/components/friend/AddFriend.vue';
 import FriendItem from '@/components/friend/FriendItem.vue';
 import BotInfo from '@/components/bot/BotInfo.vue';
 import BotItem from '@/components/bot/BotItem.vue';
+import PrivateBotInfo from '@/components/bot/PrivateBotInfo.vue';
+import PrivateBotDrawer from '@/components/bot/PrivateBotDrawer.vue';
 import CleanMessageConfirm from '@/components/common/CleanMessageConfirm.vue';
 import HeadImage from '@/components/common/HeadImage.vue';
 import ResizableAside from '@/components/common/ResizableAside.vue';
@@ -122,8 +152,10 @@ import { deletePrivateChat } from '@/api/privateMessage';
 import { findUser } from '@/api/user';
 import type { UserVO } from '@/api/user/types';
 import type { BotVO } from '@/api/bot/types';
+import type { PrivateBotVO } from '@/api/bot/privateBot';
 import { getDB } from '@/db';
 import { useBotStore } from '@/stores/bot';
+import { usePrivateBotStore } from '@/stores/privateBot';
 import { useChatStore } from '@/stores/chat';
 import { useFriendStore } from '@/stores/friend';
 import type { FriendVO } from '@/api/friend/types';
@@ -134,6 +166,7 @@ const route = useRoute();
 const router = useRouter();
 const friendStore = useFriendStore();
 const botStore = useBotStore();
+const privateBotStore = usePrivateBotStore();
 const chatStore = useChatStore();
 
 const searchText = ref('');
@@ -142,6 +175,9 @@ const isReady = ref(false);
 const activeFriend = ref<FriendVO>({ id: 0, nickName: '' });
 const userInfo = ref<UserVO>({ id: 0, nickName: '' });
 const activeBotId = ref<number>();
+const activePrivateBotId = ref<number>();
+const showPrivateBotDrawer = ref(false);
+const editingPrivateBot = ref<PrivateBotVO>();
 const rightMenuRef = ref<InstanceType<typeof RightMenu>>();
 const cleanMessageConfirmRef = ref<InstanceType<typeof CleanMessageConfirm>>();
 
@@ -154,6 +190,12 @@ const friends = computed(() => friendStore.friends.filter((f) => !f.deleted));
 const isFriend = computed(() => friendStore.isFriend(userInfo.value.id));
 const activeBot = computed(() => (activeBotId.value === undefined ? undefined : botStore.findBot(activeBotId.value)));
 const filteredBots = computed(() => botStore.bots.filter((bot) => !searchText.value || bot.displayName.includes(searchText.value)));
+const activePrivateBot = computed(() =>
+  activePrivateBotId.value === undefined ? undefined : privateBotStore.findBot(activePrivateBotId.value)
+);
+const filteredPrivateBots = computed(() =>
+  privateBotStore.bots.filter((b) => !searchText.value || b.name.includes(searchText.value) || b.modelName.includes(searchText.value))
+);
 
 const firstLetter = (strText: string) => {
   const pinyinOptions = {
@@ -233,14 +275,43 @@ const loadUserInfo = async (id?: number) => {
 
 const onActiveItem = (friend: FriendVO) => {
   activeBotId.value = undefined;
+  activePrivateBotId.value = undefined;
   activeFriend.value = friend;
   loadUserInfo(friend.id);
 };
 
 const onActiveBot = (bot: BotVO) => {
   activeBotId.value = bot.tenantId;
+  activePrivateBotId.value = undefined;
   activeFriend.value = { id: 0, nickName: '' };
   userInfo.value = { id: 0, nickName: '' };
+};
+
+const onActivePrivateBot = (pbot: PrivateBotVO) => {
+  activePrivateBotId.value = pbot.id;
+  activeBotId.value = undefined;
+  activeFriend.value = { id: 0, nickName: '' };
+  userInfo.value = { id: 0, nickName: '' };
+};
+
+const onCreatePrivateBot = () => {
+  editingPrivateBot.value = undefined;
+  showPrivateBotDrawer.value = true;
+};
+
+const onEditPrivateBot = (pbot: PrivateBotVO) => {
+  editingPrivateBot.value = pbot;
+  showPrivateBotDrawer.value = true;
+};
+
+const onPrivateBotSaved = (saved: PrivateBotVO) => {
+  onActivePrivateBot(saved);
+};
+
+const onPrivateBotDeleted = (botId: number) => {
+  if (activePrivateBotId.value === botId) {
+    activePrivateBotId.value = undefined;
+  }
 };
 
 const onDelFriend = async (friend: FriendVO) => {
@@ -340,6 +411,7 @@ const scheduleFriendList = () => {
 onActivated(() => {
   scheduleFriendList();
   void botStore.loadBots().catch(() => undefined);
+  void privateBotStore.refreshBots();
 });
 </script>
 
@@ -450,6 +522,81 @@ onActivated(() => {
     padding: 8px 15px;
     color: var(--im-text-color-light);
     background: var(--im-background-active);
+  }
+
+  .letter-with-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .private-bot-item {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    border-radius: 10px;
+    margin: 0 3px;
+    padding: 5px 8px;
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--im-background-active);
+    }
+
+    &.active {
+      background-color: var(--im-background-active-dark);
+    }
+
+    .pbot-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding-left: 10px;
+      overflow: hidden;
+      text-align: left;
+
+      .pbot-name {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+
+        .pbot-name-text {
+          font-size: var(--im-font-size);
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .private-tag {
+          flex-shrink: 0;
+          padding: 0 6px;
+          border-radius: 4px;
+          font-size: 11px;
+          line-height: 18px;
+          color: #b45309;
+          background: #fef3c7;
+        }
+      }
+
+      .pbot-model {
+        font-size: var(--im-font-size-smaller);
+        color: var(--im-text-color-light);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  }
+
+  .private-bot-empty {
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--im-text-color-light);
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--im-color-primary);
+    }
   }
 
   .container {

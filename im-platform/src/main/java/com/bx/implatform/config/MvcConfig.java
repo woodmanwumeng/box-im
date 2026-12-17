@@ -2,7 +2,6 @@ package com.bx.implatform.config;
 
 import com.bx.implatform.config.props.AuthInterceptorProperties;
 import com.bx.implatform.interceptor.AuthInterceptor;
-import com.bx.implatform.interceptor.InternalAuthInterceptor;
 import com.bx.implatform.interceptor.XssInterceptor;
 import lombok.AllArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +17,6 @@ public class MvcConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
     private final XssInterceptor xssInterceptor;
-    private final InternalAuthInterceptor internalAuthInterceptor;
     private final AuthInterceptorProperties authInterceptorProperties;
 
     @Override
@@ -26,7 +24,6 @@ public class MvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(xssInterceptor).addPathPatterns("/**").excludePathPatterns("/error");
         registry.addInterceptor(authInterceptor).addPathPatterns("/**")
             .excludePathPatterns(authInterceptorProperties.getExcludePaths().toArray(new String[0]));
-        registry.addInterceptor(internalAuthInterceptor).addPathPatterns("/internal/**");
     }
 
     @Bean

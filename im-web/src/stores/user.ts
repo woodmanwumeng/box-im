@@ -1,14 +1,13 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
+import { getBotMe } from '@/api/admin';
 import { getSelf } from '@/api/user';
 import type { UserVO } from '@/api/user/types';
-
-const PLATFORM_ADMIN_USER_TYPE = 3;
 
 export const useUserStore = defineStore('user', () => {
   const userInfo = ref<UserVO>({ id: 0, nickName: '' });
   const isInRtc = ref(false); // 是否正在通话中
-  const isPlatformAdmin = computed(() => userInfo.value.type === PLATFORM_ADMIN_USER_TYPE);
+  const isPlatformAdmin = ref(false);
 
   const setUserInfo = (info: UserVO) => {
     userInfo.value = info;
@@ -21,14 +20,26 @@ export const useUserStore = defineStore('user', () => {
   const clear = () => {
     userInfo.value = { id: 0, nickName: '' };
     isInRtc.value = false;
+    isPlatformAdmin.value = false;
+  };
+
+  const loadBotAdminState = async () => {
+    try {
+      const me = await getBotMe();
+      isPlatformAdmin.value = Boolean(me?.isPlatformAdmin);
+    } catch {
+      isPlatformAdmin.value = false;
+    }
   };
 
   const loadUser = async () => {
     const info = await getSelf();
     setUserInfo(info);
     if (info.isBanned) {
+      isPlatformAdmin.value = false;
       throw new Error('账户已被封禁');
     }
+    await loadBotAdminState();
   };
 
   return {
@@ -38,6 +49,7 @@ export const useUserStore = defineStore('user', () => {
     setUserInfo,
     setInRtc,
     clear,
+    loadBotAdminState,
     loadUser
   };
 });

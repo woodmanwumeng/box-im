@@ -34,18 +34,45 @@
             @retry="onRetry" />
         </div>
       </el-main>
-      <el-footer height="150px" class="bot-footer">
-        <el-input
-          v-model="draft"
-          type="textarea"
-          :rows="4"
-          resize="none"
-          maxlength="8000"
-          :placeholder="`发消息给 ${bot.displayName}，Enter 换行，Shift + Enter 发送`"
-          @keydown.enter.shift.exact.prevent="onSend" />
-        <div class="footer-actions">
-          <el-button v-if="streaming" :icon="VideoPause" @click="onStop">停止</el-button>
-          <el-button v-else type="primary" :icon="Promotion" :disabled="!draft.trim()" @click="onSend">发送</el-button>
+      <el-footer height="auto" class="bot-footer">
+        <div class="composer-box" @dragover.prevent @drop.prevent="onDropFiles">
+          <BotAttachmentBar
+            :images="pendingImages"
+            :files="pendingFiles"
+            @remove-image="(id) => (pendingImages = pendingImages.filter((i) => i.id !== id))"
+            @remove-file="(id) => (pendingFiles = pendingFiles.filter((f) => f.id !== id))" />
+          <el-input
+            v-model="draft"
+            type="textarea"
+            :rows="3"
+            resize="none"
+            maxlength="8000"
+            :placeholder="`发消息给 ${bot.displayName}，支持粘贴图片或拖拽文件（Shift + Enter 发送）`"
+            @paste="onPaste"
+            @keydown.enter.shift.exact.prevent="onSend" />
+          <div class="composer-bottom">
+            <div class="composer-left">
+              <BotAttachTriggers @pick="onPickFiles" />
+              <span class="composer-tip">Enter 换行 · Shift + Enter 发送</span>
+            </div>
+            <button
+              v-if="streaming"
+              type="button"
+              class="send-icon-btn stop"
+              title="停止生成"
+              @click="onStop">
+              <el-icon><VideoPause /></el-icon>
+            </button>
+            <button
+              v-else
+              type="button"
+              class="send-icon-btn"
+              :disabled="!canSend"
+              title="发送（Shift + Enter）"
+              @click="onSend">
+              <el-icon><Right /></el-icon>
+            </button>
+          </div>
         </div>
       </el-footer>
     </el-container>
@@ -62,11 +89,21 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { ElMessage } from 'element-plus';
-import { Clock, Loading, Plus, Promotion, VideoPause } from '@element-plus/icons-vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Clock, Loading, Plus, Right, VideoPause } from '@element-plus/icons-vue';
 import BotTurnItem from '@/components/bot/chat/BotTurnItem.vue';
 import BotTopicDrawer from '@/components/bot/chat/BotTopicDrawer.vue';
-import { BotStreamError, continueStream, createTopic, loadTopicMessages, resolvePrompt, stopAnswer, streamChat } from '@/api/bot/chat';
+import BotAttachmentBar from '@/components/bot/chat/BotAttachmentBar.vue';
+import BotAttachTriggers from '@/components/bot/chat/BotAttachTriggers.vue';
+import {
+  addFilesToPending,
+  formatAttachmentSummary,
+  handleClipboardPaste,
+  toAttachmentPayloads,
+  type PendingFile,
+  type PendingImage
+} from '@/utils/botAttachments';
+import { BotStreamError, type RiskConfirmPayload, continueStream, createTopic, loadTopicMessages, resolvePrompt, stopAnswer, streamChat } from '@/api/bot/chat';
 import type { WkStreamEvent } from '@/api/bot/chatTypes';
 import { useBotStore } from '@/stores/bot';
 import { useBotChatStore } from '@/stores/botChat';
@@ -74,7 +111,8 @@ import { useUserStore } from '@/stores/user';
 import { answerText, applyEvent, fromHistory, newAssistantTurn, newUserTurn, type BotPrompt, type BotTurn } from '@/utils/botTurn';
 
 const props = defineProps({
-  tenantId: { type: Number, required: true }
+  tenantId: { type: Number, required: true },
+  prefill: { type: String, default: '' }
 });
 
 const RESUME_ATTEMPTS = 20;
@@ -87,7 +125,30 @@ const { userInfo: mine } = storeToRefs(useUserStore());
 const bot = computed(() => botStore.findBot(props.tenantId));
 const sessionId = computed(() => botChat.states.find((s) => s.tenantId === props.tenantId)?.sessionId);
 const turns = ref<BotTurn[]>([]);
-const draft = ref('');
+const draft = ref(props.prefill || '');
+const pendingImages = ref<PendingImage[]>([]);
+const pendingFiles = ref<PendingFile[]>([]);
+const canSend = computed(() => !!(draft.value.trim() || pendingImages.value.length || pendingFiles.value.length));
+
+const onPickFiles = (files: FileList) => {
+  void addFilesToPending(files, pendingImages.value, pendingFiles.value);
+};
+const onPaste = (e: ClipboardEvent) => {
+  void handleClipboardPaste(e, pendingImages.value, pendingFiles.value);
+};
+const onDropFiles = (e: DragEvent) => {
+  if (e.dataTransfer?.files?.length) {
+    void addFilesToPending(e.dataTransfer.files, pendingImages.value, pendingFiles.value);
+  }
+};
+watch(
+  () => props.prefill,
+  (val) => {
+    if (val) {
+      draft.value = val;
+    }
+  }
+);
 const topicTitle = ref('');
 const loadingHistory = ref(false);
 const topicDrawer = ref(false);
@@ -190,27 +251,62 @@ const ensureSession = async (): Promise<string> => {
   return created.data.id;
 };
 
-const send = async (query: string) => {
+const send = async (
+  query: string,
+  confirmToken?: string,
+  images: PendingImage[] = [],
+  files: PendingFile[] = []
+) => {
   let sid: string;
   try {
     sid = await ensureSession();
   } catch {
     return;
   }
-  turns.value.push(newUserTurn(query));
+  const display = formatAttachmentSummary(images, files, query);
+  turns.value.push(newUserTurn(display));
   turns.value.push(newAssistantTurn());
   const userTurn = turns.value[turns.value.length - 2];
   const turn = turns.value[turns.value.length - 1];
-  botChat.touch(props.tenantId, query);
+  botChat.touch(props.tenantId, display);
   stickToBottom.value = true;
   scrollToBottom(true);
   try {
-    await runStream(turn, (signal, onEvent) => streamChat(props.tenantId, sid, { query }, { signal, onEvent }));
+    const att = toAttachmentPayloads(images, files);
+    const payload = {
+      query,
+      ...att,
+      ...(confirmToken ? { confirm_token: confirmToken } : {})
+    };
+    await runStream(turn, (signal, onEvent) => streamChat(props.tenantId, sid, payload, { signal, onEvent }));
   } catch (e) {
     const message = e instanceof Error ? e.message : '发送失败';
+    if (e instanceof BotStreamError && e.code === 428) {
+      turns.value = turns.value.filter((t) => t !== turn && t !== userTurn);
+      const risk = (e.data || {}) as Partial<RiskConfirmPayload>;
+      const policies = risk.hitPolicies && risk.hitPolicies.length > 0 ? `\n命中策略：${risk.hitPolicies.join('、')}` : '';
+      const tip = `${risk.reason || message}${policies}\n\n确认风险后将继续提交原消息，是否继续？`;
+      try {
+        await ElMessageBox.confirm(tip, `内容安全风险提示（${risk.verdict || 'RISK'}）`, {
+          confirmButtonText: '确认继续发送',
+          cancelButtonText: '取消并修改',
+          type: 'warning'
+        });
+        if (risk.confirmToken) {
+          void send(query, risk.confirmToken, images, files);
+        }
+      } catch {
+        draft.value = query;
+        pendingImages.value = images;
+        pendingFiles.value = files;
+      }
+      return;
+    }
     if (e instanceof BotStreamError && e.code === 422) {
       turns.value = turns.value.filter((t) => t !== turn && t !== userTurn);
       draft.value = query;
+      pendingImages.value = images;
+      pendingFiles.value = files;
       ElMessage.error(message);
       return;
     }
@@ -223,9 +319,13 @@ const send = async (query: string) => {
 
 const onSend = () => {
   const query = draft.value.trim();
-  if (!query || streaming.value || !bot.value) return;
+  if ((!query && !pendingImages.value.length && !pendingFiles.value.length) || streaming.value || !bot.value) return;
+  const imgs = [...pendingImages.value];
+  const fls = [...pendingFiles.value];
   draft.value = '';
-  void send(query);
+  pendingImages.value = [];
+  pendingFiles.value = [];
+  void send(query, undefined, imgs, fls);
 };
 
 const onRetry = (turn: BotTurn) => {
@@ -388,15 +488,79 @@ onBeforeUnmount(() => {
   }
 
   .bot-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 12px;
+    padding: 10px 16px;
     border-top: var(--im-border);
     background: #fff;
 
-    .footer-actions {
-      text-align: right;
+    .composer-box {
+      border: 1px solid #dcdfe6;
+      border-radius: 14px;
+      background: #fff;
+      padding: 6px 10px 8px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+      &:focus-within {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+      }
+
+      :deep(.el-textarea__inner) {
+        border: none;
+        box-shadow: none;
+        padding: 4px 2px;
+        background: transparent;
+      }
+
+      .composer-bottom {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 4px;
+
+        .composer-left {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .composer-tip {
+          font-size: 12px;
+          color: var(--im-text-color-light);
+        }
+
+        .send-icon-btn {
+          width: 34px;
+          height: 34px;
+          border-radius: 50%;
+          border: none;
+          background: #1d5bbf;
+          color: #fff;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 18px;
+          cursor: pointer;
+          transition: background-color 0.18s ease, transform 0.12s ease;
+
+          &:hover:not(:disabled) {
+            background: #174999;
+            transform: scale(1.04);
+          }
+
+          &:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+          }
+
+          &.stop {
+            background: #ef4444;
+
+            &:hover {
+              background: #dc2626;
+            }
+          }
+        }
+      }
     }
   }
 }

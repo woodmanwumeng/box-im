@@ -94,6 +94,8 @@ import { useFriendStore } from '@/stores/friend';
 import { botLogout } from '@/api/bot';
 import { useBotStore } from '@/stores/bot';
 import { useBotChatStore } from '@/stores/botChat';
+import { usePrivateBotStore } from '@/stores/privateBot';
+import { useCollabStore } from '@/stores/collab';
 import { useGroupStore } from '@/stores/group';
 import { useUserStore } from '@/stores/user';
 import { useConfigStore } from '@/stores/config';
@@ -114,6 +116,8 @@ const chatStore = useChatStore();
 const friendStore = useFriendStore();
 const botStore = useBotStore();
 const botChatStore = useBotChatStore();
+const privateBotStore = usePrivateBotStore();
+const collabStore = useCollabStore();
 const groupStore = useGroupStore();
 const userStore = useUserStore();
 const configStore = useConfigStore();
@@ -149,6 +153,8 @@ const unloadStore = () => {
   friendStore.clear();
   botStore.clear();
   botChatStore.clear();
+  privateBotStore.clear();
+  collabStore.clear();
   groupStore.clear();
   chatStore.clear();
   userStore.clear();
@@ -702,6 +708,8 @@ const loadStore = async () => {
   // Bot 列表来自 bot-platform，加载失败不影响即时通讯
   void botStore.loadBots().catch(() => undefined);
   void botChatStore.load();
+  void privateBotStore.load();
+  void collabStore.refreshRooms();
 };
 
 const initRealtime = () => {

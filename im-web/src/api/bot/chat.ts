@@ -1,5 +1,6 @@
 import request from '@/utils/request';
 import * as auth from '@/utils/auth';
+import { getEmbedToken, isEmbedMode, requestFreshEmbedToken } from '@/utils/embedAuth';
 import type { AuditPage, AuditQuery, BotConversationSummary, BotTopic, WkItemResponse, WkListResponse, WkMessage, WkStreamEvent } from './chatTypes';
 
 const baseURL = import.meta.env.VITE_APP_BOT_API;
@@ -65,16 +66,33 @@ export interface StreamHandlers {
   signal?: AbortSignal;
 }
 
+export interface RiskConfirmPayload {
+  confirmToken: string;
+  verdict?: string;
+  reason?: string;
+  hitPolicies?: string[];
+  maskedText?: string;
+}
+
 export class BotStreamError extends Error {
   code: number;
+  data?: unknown;
 
-  constructor(code: number, message: string) {
+  constructor(code: number, message: string, data?: unknown) {
     super(message);
     this.code = code;
+    this.data = data;
   }
 }
 
 const currentToken = async (): Promise<string> => {
+  if (isEmbedMode()) {
+    const token = getEmbedToken();
+    if (token) {
+      return token;
+    }
+    return requestFreshEmbedToken();
+  }
   const token = sessionStorage.getItem('accessToken') || '';
   if (token && !auth.isAccessTokenExpired(token)) {
     return token;
@@ -92,17 +110,21 @@ const openStream = async (url: string, init: RequestInit, handlers: StreamHandle
   });
   const type = response.headers.get('Content-Type') || '';
   if (!type.startsWith('text/event-stream')) {
-    let result: { code?: number; message?: string } = {};
+    let result: { code?: number; message?: string; data?: unknown } = {};
     try {
-      result = (await response.json()) as { code?: number; message?: string };
+      result = (await response.json()) as { code?: number; message?: string; data?: unknown };
     } catch {
       result = { code: response.status, message: '服务器出了点小差，请稍后再试' };
     }
     if (result.code === 401 && !retried) {
-      await auth.refreshLogin();
+      if (isEmbedMode()) {
+        await requestFreshEmbedToken();
+      } else {
+        await auth.refreshLogin();
+      }
       return openStream(url, init, handlers, true);
     }
-    throw new BotStreamError(result.code ?? response.status, result.message || '请求失败');
+    throw new BotStreamError(result.code ?? response.status, result.message || '请求失败', result.data);
   }
   if (!response.body) {
     throw new BotStreamError(500, '浏览器不支持流式响应');
@@ -139,7 +161,18 @@ const openStream = async (url: string, init: RequestInit, handlers: StreamHandle
 };
 
 /** 发送消息并读取回答事件流 */
-export const streamChat = (tenantId: number, sessionId: string, body: { query: string; attachment_ids?: string[] }, handlers: StreamHandlers) => {
+export const streamChat = (
+  tenantId: number,
+  sessionId: string,
+  body: {
+    query: string;
+    attachment_ids?: string[];
+    images?: { data: string }[];
+    attachment_uploads?: { data: string; file_name: string; file_size: number }[];
+    confirm_token?: string;
+  },
+  handlers: StreamHandlers
+) => {
   return openStream(
     wk(tenantId, `agent-chat/${sessionId}`),
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },

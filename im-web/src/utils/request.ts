@@ -3,6 +3,7 @@ import { ElMessage } from 'element-plus';
 import router from '@/router';
 import type { LoginVO } from '@/api/login/types';
 import * as auth from '@/utils/auth';
+import { getEmbedToken, isEmbedMode, requestFreshEmbedToken } from '@/utils/embedAuth';
 
 export interface ApiResponse<T = unknown> {
   code: number;
@@ -20,7 +21,7 @@ const service: AxiosInstance = axios.create({
  */
 service.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const accessToken = sessionStorage.getItem('accessToken');
+    const accessToken = isEmbedMode() ? getEmbedToken() : sessionStorage.getItem('accessToken');
     if (accessToken) {
       config.headers.accessToken = encodeURIComponent(accessToken);
     }
@@ -42,6 +43,20 @@ service.interceptors.response.use(
       return exit();
     }
     if (code === 401) {
+      if (isEmbedMode()) {
+        const retried = (response.config as AxiosRequestConfig & { _embedRetried?: boolean })._embedRetried;
+        if (!retried) {
+          try {
+            const freshToken = await requestFreshEmbedToken();
+            (response.config as AxiosRequestConfig & { _embedRetried?: boolean })._embedRetried = true;
+            response.config.headers.accessToken = encodeURIComponent(freshToken);
+            return service(response.config);
+          } catch {
+            return Promise.reject(response.data);
+          }
+        }
+        return Promise.reject(response.data);
+      }
       const token = auth.getRefreshToken();
       if (!token) {
         return exit();
@@ -115,6 +130,9 @@ service.interceptors.response.use(
 );
 
 const exit = (): Promise<never> => {
+  if (isEmbedMode()) {
+    return Promise.reject(new Error('unauthorized'));
+  }
   auth.clearLoginSession(false);
   if (router.currentRoute.value.path !== '/login') {
     void router.push('/login');

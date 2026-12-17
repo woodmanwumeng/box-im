@@ -107,7 +107,6 @@ import type { UserVO } from '@/api/user/types';
 import { useUserStore } from '@/stores/user';
 
 const LOG_PAGE_SIZE = 20;
-const PLATFORM_ADMIN_USER_TYPE = 3;
 
 const userStore = useUserStore();
 const admins = ref<PlatformAdminVO[]>([]);
@@ -138,7 +137,7 @@ const rules = computed<FormRules>(() => ({
 }));
 
 const isAdminUser = (user: UserVO) => {
-  return user.type === PLATFORM_ADMIN_USER_TYPE || admins.value.some((admin) => admin.id === user.id);
+  return admins.value.some((admin) => admin.id === user.id);
 };
 
 const formatTime = (value: string | number) => {

@@ -24,6 +24,12 @@ const router = createRouter({
       meta: { title: '注册' }
     },
     {
+      path: '/embed/bot/:tenantId(\\d+)',
+      name: 'EmbedBot',
+      component: () => import('@/views/EmbedBotView.vue'),
+      meta: { title: 'Bot 对话', embed: true }
+    },
+    {
       path: '/home',
       name: 'Home',
       component: () => import('@/views/HomeView.vue'),
@@ -93,6 +99,9 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
+  if (to.meta.embed) {
+    return true;
+  }
   if (!whiteList.includes(to.path) && !auth.isLoggedIn()) {
     return '/login';
   }

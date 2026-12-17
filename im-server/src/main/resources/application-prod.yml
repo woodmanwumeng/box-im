@@ -1,10 +1,6 @@
 spring:
   data:
     redis:
-      host: ${BOXIM_REDIS_HOST}
-      port: ${BOXIM_REDIS_PORT}
-      password: ${BOXIM_REDIS_PASSWORD}
-
-jwt:
-  accessToken:
-    secret: ${BOXIM_JWT_ACCESS_SECRET}
+      host: 127.0.0.1
+      port: 6379
+      password: PmEpfRjpBnTN6CgW
