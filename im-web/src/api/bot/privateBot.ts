@@ -49,6 +49,8 @@ export interface PrivateSessionVO {
   id: string;
   botId: number;
   title: string;
+  createdTime?: string;
+  updatedTime?: string;
   createdAt?: string;
   updatedAt?: string;
 }

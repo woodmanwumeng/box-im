@@ -3,14 +3,16 @@
     :model-value="modelValue"
     title="历史话题"
     direction="rtl"
-    size="320px"
+    size="480px"
     @update:model-value="emit('update:modelValue', $event)"
     @open="load">
     <div v-loading="loading" class="topic-list">
       <div v-if="!loading && !topics.length" class="empty">暂无话题</div>
       <div v-for="topic in topics" :key="topic.id" class="topic" :class="{ active: topic.id === activeSessionId }" @click="emit('select', topic.id)">
-        <div class="topic-title">{{ topic.title || '新话题' }}</div>
-        <div class="topic-time">{{ formatTime(topic.updated_at) }}</div>
+        <div class="topic-main">
+          <div class="topic-title" :title="topic.title || '新话题'">{{ topic.title || '新话题' }}</div>
+          <div class="topic-time">{{ formatTime(topic.updated_at) }}</div>
+        </div>
         <div class="topic-actions" @click.stop>
           <el-button link size="small" @click="onRename(topic)">改名</el-button>
           <el-button link size="small" type="danger" @click="onDelete(topic)">删除</el-button>
@@ -98,8 +100,11 @@ const onDelete = async (topic: BotTopic) => {
   }
 
   .topic {
-    position: relative;
-    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
     border-radius: 6px;
     cursor: pointer;
 
@@ -108,21 +113,31 @@ const onDelete = async (topic: BotTopic) => {
       background: var(--im-background-active);
     }
 
+    .topic-main {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+    }
+
     .topic-title {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-size: 14px;
+      line-height: 1.4;
     }
 
     .topic-time {
+      margin-top: 2px;
       color: var(--im-text-color-light);
       font-size: var(--im-font-size-small);
     }
 
     .topic-actions {
-      position: absolute;
-      right: 6px;
-      bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
     }
   }
 }

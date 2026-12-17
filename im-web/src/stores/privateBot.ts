@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { listPrivateBots, type PrivateBotVO } from '@/api/bot/privateBot';
+import { listPrivateBots, listPrivateSessions, type PrivateBotVO } from '@/api/bot/privateBot';
 import { useBotChatStore } from '@/stores/botChat';
 import { useChatStore } from '@/stores/chat';
 import { useUserStore } from '@/stores/user';
@@ -96,6 +96,32 @@ export const usePrivateBotStore = defineStore('privateBot', () => {
       states.value = [];
     }
     await refreshBots();
+    // 从服务端恢复所有已有历史话题的私有 Bot 会话（解决重新登录 / 跨设备会话列表丢失）
+    if (bots.value.length) {
+      await Promise.allSettled(
+        bots.value.map(async (bot) => {
+          const sessions = await listPrivateSessions(bot.id);
+          const latest = sessions?.[0];
+          if (!latest) return;
+          const rawTime = latest.updatedTime || latest.updatedAt || latest.createdTime || latest.createdAt;
+          const time = rawTime ? Date.parse(rawTime) || Date.now() : Date.now();
+          const state = findState(bot.id);
+          if (!state) {
+            states.value.push({
+              botId: bot.id,
+              sessionId: latest.id,
+              lastContent: latest.title || `[私有Bot] ${bot.modelName}`,
+              lastSendTime: time
+            });
+          } else {
+            if (!state.sessionId) state.sessionId = latest.id;
+            if (!state.lastContent && latest.title) state.lastContent = latest.title;
+            if (!state.lastSendTime) state.lastSendTime = time;
+          }
+        })
+      );
+      persist();
+    }
   };
 
   const upsertBot = (bot: PrivateBotVO) => {
