@@ -4,7 +4,7 @@
       <el-header height="60px">
         <div class="title">
           <span>{{ room.title }}</span>
-          <span class="collab-tag">多 Bot 协同</span>
+          <span class="collab-tag">bot群</span>
           <div class="bot-badges">
             <span
               v-for="b in activeBots"
@@ -54,7 +54,12 @@
             </div>
 
             <!-- Auto Meta-Coordinator Turn -->
-            <div v-if="turn.mode === 'auto'" class="msg-row assistant">
+            <div
+              v-if="
+                turn.mode === 'auto' &&
+                (turn.status === 'streaming' || turn.metaAnswer || turn.metaThinking || turn.subtasks.length || turn.error)
+              "
+              class="msg-row assistant">
               <div class="meta-avatar">总</div>
               <div class="assistant-body">
                 <div class="assistant-name">
@@ -144,6 +149,9 @@
                     </div>
                   </div>
                 </div>
+              </div>
+              <div v-if="turn.error && !turn.botReplies.some((r) => r.error)" class="turn-err-banner">
+                {{ turn.error }}
               </div>
             </template>
           </div>
@@ -545,6 +553,13 @@ const buildTurnsFromHistory = (messages: CollabMessageVO[]): CollabTurn[] => {
     }
     if (m.role === 'user') {
       turn.userContent = m.content;
+      if (m.sourceBotName) {
+        turn.mode = 'mention';
+        turn.targetNames = m.sourceBotName
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
     } else if (m.role === 'meta') {
       turn.mode = 'auto';
       turn.metaAnswer = m.content || '';
@@ -568,6 +583,10 @@ const buildTurnsFromHistory = (messages: CollabMessageVO[]): CollabTurn[] => {
       }));
     } else if (m.role === 'bot') {
       turn.mode = 'mention';
+      const botName = m.sourceBotName || 'Bot';
+      if (!turn.targetNames.includes(botName)) {
+        turn.targetNames.push(botName);
+      }
       turn.botReplies.push({
         taskId: `msg-${m.id}`,
         botKey: `${m.sourceBotType === 2 ? 'pri' : 'ent'}:${m.sourceBotId}`,
@@ -1163,6 +1182,13 @@ onBeforeUnmount(() => {
     margin-top: 6px;
     font-size: 12px;
     color: var(--im-color-danger);
+  }
+
+  .turn-err-banner {
+    margin: 6px 0 0 46px;
+    font-size: 12px;
+    color: var(--im-color-danger);
+    text-align: left;
   }
 
   .references {

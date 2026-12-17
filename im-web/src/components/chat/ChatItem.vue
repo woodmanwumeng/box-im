@@ -23,7 +23,7 @@
             <el-tag v-if="isSystem" type="danger">{{ '官方' }}</el-tag>
             <el-tag v-if="isBot" size="small">Bot</el-tag>
             <el-tag v-if="isPrivateBot" size="small" type="warning">私有</el-tag>
-            <el-tag v-if="isCollab" size="small" class="collab-dark-tag">协同</el-tag>
+            <el-tag v-if="isCollab" size="small" class="collab-dark-tag">bot群</el-tag>
           </div>
           <div class="chat-time-text">{{ showTime }}</div>
         </div>
